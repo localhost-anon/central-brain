@@ -1,0 +1,41 @@
+name: Bug report
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Do not report a security problem here.** Use the [private report](https://github.com/localhost-anon/central-brain/security/advisories/new) instead.
+        Do not post your `brain.db`, tokens, or output that shows private goals.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      options:
+        - CLI (brain)
+        - MCP server
+        - Session hooks
+        - Web UI
+        - Workers
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: For example "macOS 26, Node.js 24, commit 77a4c19".
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run brain goal create ...
+        2. ...
