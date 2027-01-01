@@ -73,6 +73,38 @@ describe('redact', () => {
     'authorization: bearer maplemaple', 'Authorization: basic bWFwbGU6bWFwbGU=', 'AUTHORIZATION: Digest maple', 'Proxy-Authorization: maple', 'Cookie: a=maple; b=maple',
     'x-api-key: maple', 'X-Auth-Token: maple', "curl -H 'x-api-key: maple'", '{"authorization":"maple x"}', 'sent bearer maplemaple', 'BASIC bWFwbGU6bWFwbGU=',
   ])('hides a login header in any letter case: %s', (s) => { expect(redact(s)).not.toMatch(/maple|bWFwbGU/); });
+  it.each([
+    'Authorization: Token token="maple"', 'Authorization: Digest username="maple", response="river"', 'Cookie: a="maple"; b=river', `curl -H 'Cookie: a="maple"; b=river' https://a.b`,
+    `password='ma'\\''maple river'`, `password='a'"'"'maple river'`, 'password="maple""river stone"', 'token = "maple" + "river stone"', `--password=maple${SECRETS[4]}river`,
+    '["--password", "maple river"]', "headers['Authorization'] = 'Token maple'", "set('token', 'maple river')", "'token' => 'maple'", 'token=map\\ maple',
+  ])('hides the complete value: %s', (s) => { expect(redact(s)).not.toMatch(/maple|river|stone/); });
+  it('hides every value that a shell or JSON can quote, up to three levels deep', () => {
+    const sh = (v: string) => `'${v.replace(/'/g, `'\\''`)}'`, sh2 = (v: string) => `'${v.replace(/'/g, `'"'"'`)}'`, dq = (v: string) => `"${v.replace(/[\\"$`]/g, '\\$&')}"`;
+    const leaks: string[] = [];
+    for (const a of [' ', "'", '"', '\\', ', ', '; ', "' ", '" ', '\\ ', "\\' ", '\\" ', ' = ', '}', "''", '""'])
+      for (const b of [' ', "' ", '" ', "\\' ", '\\" '])
+        for (const q of [sh, sh2, dq, JSON.stringify]) {
+          const v = `maple${a}river${b}stone`;
+          for (const line of [`token=${q(v)}`, `x --password ${q(v)} --host db`, `--secret=${q(v)}`, `export DB_PASSWORD=${q(v)}`, `curl -H ${q(`X-Api-Key: ${v}`)} url`, `curl -H ${q(`Cookie: a="${v}"`)} url`, JSON.stringify({ password: v, user: 'kim' }), JSON.stringify({ authorization: v })]) {
+            let t = line;
+            for (let depth = 0; depth < 4; depth++) {
+              const r = redact(t);
+              if (/maple|river|stone/.test(r) || redact(r) !== r) leaks.push(`${t}  =>  ${r}`);
+              t = JSON.stringify({ cmd: t });
+            }
+          }
+        }
+    expect(leaks.slice(0, 5)).toEqual([]);
+  });
+  it('stays fast on hostile text', () => {
+    const start = performance.now();
+    for (const s of ['password: "' + 'a\\'.repeat(20_000), 'token'.repeat(20_000), 'x-' + 'key-'.repeat(20_000), 'token="a'.repeat(5_000), 'cookie: '.repeat(10_000), "token is 'b ".repeat(5_000), 'a-'.repeat(40_000), '\\'.repeat(80_000), 'token=\\"'.repeat(8_000)]) redact(s);
+    expect(performance.now() - start).toBeLessThan(3000);
+  });
+  it('keeps the rest of a command after a secret', () => {
+    expect(redact('psql --password "maple river" --host db')).toBe('psql --password "[secret]" --host db');
+    expect(redact('curl -H "X-Api-Key: maple" https://a.b/c')).toBe('curl -H "X-Api-Key: [secret]" https://a.b/c');
+  });
   it('keeps the other fields next to a quoted secret', () => {
     expect(redact('{"password":"maple river","user":"kim"}')).toBe('{"password":"[secret]","user":"kim"}');
   });
