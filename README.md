@@ -37,7 +37,7 @@ claude mcp add --scope user central-brain -- node ~/Projects/central-brain/dist/
 
 | Event | Script | What it does |
 |---|---|---|
-| `SessionStart` | `hooks/session-start.sh` | Injects `brain context get` (active goal, decisions, knowledge, stale goals) |
+| `SessionStart` | `hooks/session-start.sh` | Injects `brain context get` (active goal, decisions, knowledge and learnings for the current project first, stale goals) |
 | `UserPromptSubmit` | `hooks/user-prompt.sh` | Reminds the session to consult Brain first and names the active goal |
 | `Stop`, `PreCompact` | `hooks/stop.sh` | Reminds the session to persist decisions, learnings and verification |
 
@@ -193,8 +193,8 @@ On the phone, install the ntfy app, add the server URL, log in, and subscribe to
 
 - **Location.** The database is at `~/.central-brain/brain.db`. Override it with `BRAIN_DB`. The database never lives in the repo.
 - **No secrets.** Do not store secrets in Brain. Reference environment variable or credential names instead.
-- **No auto-migration.** Sessions never migrate the live database. After pulling schema changes, run `brain migrate`, which snapshots first. Until then, `context get` returns a "schema update pending" notice.
-- **Check migrations on a copy.** `npx tsx scripts/check-migration-on-copy.ts` migrates a copy of your database and confirms all goals are unchanged.
+- **Migrations.** The session hooks and the MCP server never migrate an existing database. After you pull schema changes, run `npm run build` and `brain migrate`, which takes a snapshot first. Until then, `context get` and `audit` return a "schema update pending" notice. Most other `brain` commands also apply pending migrations, after the same snapshot. To test a new migration, set `BRAIN_DB` to a copy.
+- **Check migrations on a copy.** `npx tsx scripts/check-migration-on-copy.ts` migrates a copy of your database and confirms that all goals and learnings are unchanged.
 
 ## Development
 
