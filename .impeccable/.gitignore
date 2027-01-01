@@ -1,0 +1,5 @@
+# Working files of the design tool. Only the design record belongs in git.
+hook.cache.json
+mocks/
+questions/
+review/

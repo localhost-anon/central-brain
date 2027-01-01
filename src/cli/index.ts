@@ -33,6 +33,9 @@ import { convergeGoal } from '../services/converge.js';
 import * as principles from '../services/principles.js';
 import * as goalProjects from '../services/goal-project.js';
 import { resolveUiConfig } from '../web/config.js';
+import { prepareAudit, runAudit } from '../night-audit/run.js';
+import { auditDir, auditView } from '../night-audit/store.js';
+import { AUDIT_LABEL, auditAgentPaths, buildAuditPlist, installAuditAgent, uninstallAuditAgent } from '../night-audit/agent.js';
 import { agentStatus, buildPlist, agentEnv, defaultAgentPaths, installAgent, uninstallAgent } from '../web/agent.js';
 
 function db(opts: { migrate?: boolean } = {}): BrainDb {
@@ -392,5 +395,41 @@ uiCmd.command('uninstall-agent').description('Stop and remove the launchd agent'
   .action(() => run(() => out(uninstallAgent(defaultAgentPaths(packageRoot())))));
 uiCmd.command('agent-status').description('launchd state of the brain ui agent')
   .action(() => run(() => out(agentStatus())));
+
+// ---- night audit ----
+const auditCmd = program.command('night-audit').description('Nightly audit of the Claude conversations: proposals for you to approve');
+auditCmd.command('run').description('Audit the conversations since the last good run (read only; writes one report)')
+  .option('--hours <n>', 'look back this many hours instead')
+  .option('--model <name>', 'Claude model', 'opus')
+  .option('--push', 'send the morning push (07:00, or at once when later)')
+  .option('--dry-run', 'print the exact text that would go to Claude, and stop')
+  .action((o) => runAsync(async () => {
+    const hours = o.hours === undefined ? undefined : Number(o.hours);
+    if (hours !== undefined && !(hours > 0)) throw new Error('--hours must be a number above 0');
+    const now = new Date();
+    const from = hours ? new Date(now.getTime() - hours * 3_600_000) : undefined;
+    const d = db({ migrate: false });
+    if (o.dryRun) { process.stdout.write((await prepareAudit(d, { now, from })).prompt); return; }
+    const ntfy = o.push ? loadNtfyConfig() : null;
+    const r = await runAudit(d, {
+      now, from, model: o.model, log: (m) => console.error(`[night audit] ${m}`),
+      push: ntfy ? { send: ntfySender(ntfy), uiUrl: ntfy.uiUrl } : undefined,
+      // Same kind of test hook as the workers have.
+      command: process.env.BRAIN_AUDIT_COMMAND ? JSON.parse(process.env.BRAIN_AUDIT_COMMAND) : undefined,
+    });
+    out({ id: r.id, status: r.status, error: r.error, from: r.from, to: r.to, costUsd: r.costUsd, stats: r.stats, findings: r.findings.map(f => f.title) });
+    if (r.status === 'failed') process.exitCode = 1;
+  }));
+auditCmd.command('list').description('Reports and your decisions')
+  .action(() => run(() => out(auditView(auditDir(db({ migrate: false }))))));
+auditCmd.command('install-agent').description('Run the audit each night at 01:00 (launchd; safe to repeat)')
+  .option('--dry-run', 'print the plist instead of installing it')
+  .action((o) => run(() => {
+    const paths = auditAgentPaths(packageRoot());
+    if (o.dryRun) { process.stdout.write(buildAuditPlist(paths, agentEnv())); return; }
+    out(installAuditAgent(paths));
+  }));
+auditCmd.command('uninstall-agent').description('Stop the nightly audit').action(() => run(() => out(uninstallAuditAgent(auditAgentPaths(packageRoot())))));
+auditCmd.command('agent-status').description('launchd state of the nightly audit').action(() => run(() => out(agentStatus(AUDIT_LABEL))));
 
 await program.parseAsync();

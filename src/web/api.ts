@@ -13,11 +13,13 @@ import { answerQuestion, dismissQuestion, getQuestion, listQuestions } from '../
 import { search } from '../services/search.js';
 import { listVerifications } from '../services/verification.js';
 import { activeRunForGoal, listGoalEvents, listRuns, pendingApprovals } from '../services/workers.js';
+import { auditView, decide, findFinding } from '../night-audit/store.js';
 import { MAX_MESSAGE_CHARS, type WorkerControl } from '../workers/manager.js';
 
 export interface ApiContext {
   db: BrainDb; workers: WorkerControl; embedder: () => Embedder; defaultCwd: string;
   announce(goalId: string): void;
+  auditDir: string;
 }
 
 class HttpError extends Error { constructor(public status: number, msg: string) { super(msg); } }
@@ -128,6 +130,17 @@ export async function handleApi(ctx: ApiContext, req: IncomingMessage, res: Serv
     }
     if (req.method === 'GET' && p === '/api/projects') { send(res, 200, listProjects(ctx.db)); return true; }
     if (req.method === 'GET' && p === '/api/needs-you') { send(res, 200, needsYou(ctx.db)); return true; }
+    if (req.method === 'GET' && p === '/api/night-audit') { send(res, 200, auditView(ctx.auditDir)); return true; }
+    const f = m(/^\/api\/night-audit\/([\w.-]+)$/);
+    if (req.method === 'POST' && f) {
+      const b = await readJson(req);
+      if (b.decision !== 'approved' && b.decision !== 'rejected') throw new HttpError(400, 'decision must be approved or rejected');
+      if (!findFinding(ctx.auditDir, f[1]!)) throw new HttpError(404, 'Proposal not found');
+      let out;
+      try { out = decide(ctx.db, ctx.auditDir, f[1]!, b.decision); } catch (e) { throw new HttpError(409, (e as Error).message); }
+      if (out.goalId) ctx.announce(out.goalId);
+      send(res, 200, out); return true;
+    }
     let g = m(/^\/api\/goals\/([^/]+)$/);
     if (req.method === 'GET' && g) {
       let id: string;

@@ -8,6 +8,7 @@ import type { WorkerControl } from '../workers/manager.js';
 import type { ChangeFeed } from './change-feed.js';
 import { handleApi, needsYou } from './api.js';
 import { normaliseIp } from './config.js';
+import { auditDir } from '../night-audit/store.js';
 
 export interface UiServerOptions {
   db: BrainDb; workers: WorkerControl; feed?: ChangeFeed; embedder: () => Embedder;
@@ -21,6 +22,8 @@ export interface UiServerOptions {
   /** How often to re-check whether the LAN address is present (ms). */
   recheckMs?: number;
   log?: (msg: string) => void;
+  /** Folder of the night audit reports (default: night-audit beside the database). */
+  auditDir?: string;
   /** Peer address of a request (injectable for tests, which cannot bind arbitrary source IPs). */
   remoteAddressOf?: (req: http.IncomingMessage) => string | undefined;
 }
@@ -94,7 +97,7 @@ export async function startUiServer(opts: UiServerOptions) {
       req.on('close', () => { clearInterval(beat); clients.delete(res); });
       return;
     }
-    if (await handleApi({ db: opts.db, workers: opts.workers, embedder: opts.embedder, defaultCwd: opts.defaultCwd, announce }, req, res, url)) return;
+    if (await handleApi({ db: opts.db, workers: opts.workers, embedder: opts.embedder, defaultCwd: opts.defaultCwd, announce, auditDir: opts.auditDir ?? auditDir(opts.db) }, req, res, url)) return;
     if (req.method !== 'GET') { res.writeHead(405).end(); return; }
     const rel = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '');
     const file = path.resolve(opts.webRoot, rel);

@@ -1,0 +1,899 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2027-01-01T18:54:35Z",
+  "title": "Design System: Central Brain",
+  "extensions": {
+    "colorMeta": {
+      "navy": {
+        "role": "primary",
+        "displayName": "Midnight Navy",
+        "canonical": "#0d1b3e",
+        "tonalRamp": [
+          "#050a1a",
+          "#192542",
+          "#33446b",
+          "#52658f",
+          "#7589b4",
+          "#9baed7",
+          "#c4d1ed",
+          "#e8effd"
+        ]
+      },
+      "navy-2": {
+        "role": "primary",
+        "displayName": "Raised Navy",
+        "canonical": "#1a2c5b",
+        "tonalRamp": [
+          "#040a1d",
+          "#162448",
+          "#2e4374",
+          "#4e6498",
+          "#7088bf",
+          "#96ade1",
+          "#c1d1f4",
+          "#e7effe"
+        ]
+      },
+      "navy-line": {
+        "role": "primary",
+        "displayName": "Navy Line",
+        "canonical": "#3a4f85",
+        "tonalRamp": [
+          "#04091e",
+          "#16244a",
+          "#2e4277",
+          "#4d649c",
+          "#6f87c2",
+          "#96ade4",
+          "#c0d1f7",
+          "#e7effe"
+        ]
+      },
+      "on-navy": {
+        "role": "primary",
+        "displayName": "Panel White",
+        "canonical": "#f3f6fc",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#25262a",
+          "#43454a",
+          "#64666b",
+          "#86898f",
+          "#abaeb3",
+          "#cfd1d4",
+          "#edeef0"
+        ]
+      },
+      "on-navy-2": {
+        "role": "primary",
+        "displayName": "Panel Mist",
+        "canonical": "#b4c1de",
+        "tonalRamp": [
+          "#070b14",
+          "#1e2638",
+          "#3a455d",
+          "#5a6680",
+          "#7d89a4",
+          "#a2aec8",
+          "#c9d1e3",
+          "#eaeef8"
+        ]
+      },
+      "yellow": {
+        "role": "secondary",
+        "displayName": "Safety Yellow",
+        "canonical": "#ffcf1a",
+        "tonalRamp": [
+          "#110a00",
+          "#302500",
+          "#544305",
+          "#7c6300",
+          "#a68503",
+          "#d1a917",
+          "#eacf7f",
+          "#fbeec7"
+        ]
+      },
+      "yellow-2": {
+        "role": "secondary",
+        "displayName": "Pale Yellow",
+        "canonical": "#ffe070",
+        "tonalRamp": [
+          "#100a00",
+          "#2f2600",
+          "#534405",
+          "#7a6400",
+          "#a38702",
+          "#c7ac49",
+          "#e2d194",
+          "#f7efd0"
+        ]
+      },
+      "dark-ink": {
+        "role": "secondary",
+        "displayName": "Dark Ink",
+        "canonical": "#0c1530",
+        "tonalRamp": [
+          "#060b17",
+          "#1d253c",
+          "#384463",
+          "#586586",
+          "#7a89ab",
+          "#a0aece",
+          "#c7d1e8",
+          "#e9eefa"
+        ]
+      },
+      "need": {
+        "role": "tertiary",
+        "displayName": "Needs-You Red",
+        "canonical": "#ff5a3c",
+        "tonalRamp": [
+          "#210000",
+          "#4d0600",
+          "#801602",
+          "#b82607",
+          "#eb4729",
+          "#fe866e",
+          "#fec0b3",
+          "#ffe9e4"
+        ]
+      },
+      "run": {
+        "role": "tertiary",
+        "displayName": "Running Green",
+        "canonical": "#4fcf8b",
+        "tonalRamp": [
+          "#001005",
+          "#002f19",
+          "#075330",
+          "#007a48",
+          "#04a362",
+          "#59c78a",
+          "#9fe3b9",
+          "#d7f8e2"
+        ]
+      },
+      "stuck": {
+        "role": "tertiary",
+        "displayName": "Stuck Blue",
+        "canonical": "#8fb4ff",
+        "tonalRamp": [
+          "#020923",
+          "#0e2253",
+          "#244182",
+          "#4363a8",
+          "#6587cf",
+          "#8cadf0",
+          "#bbd1fd",
+          "#e7efff"
+        ]
+      },
+      "idle": {
+        "role": "tertiary",
+        "displayName": "Idle Slate",
+        "canonical": "#94a6cf",
+        "tonalRamp": [
+          "#060a18",
+          "#1b253f",
+          "#354467",
+          "#55658b",
+          "#7789b0",
+          "#9daed3",
+          "#c5d1eb",
+          "#e9effc"
+        ]
+      },
+      "idle-fill": {
+        "role": "tertiary",
+        "displayName": "Idle Fill",
+        "canonical": "#31446f",
+        "tonalRamp": [
+          "#040a1b",
+          "#172544",
+          "#30436e",
+          "#506593",
+          "#7289b9",
+          "#99aedb",
+          "#c2d1f0",
+          "#e7efff"
+        ]
+      },
+      "done": {
+        "role": "tertiary",
+        "displayName": "Finished Slate",
+        "canonical": "#7488b8",
+        "tonalRamp": [
+          "#050a1b",
+          "#192544",
+          "#32436e",
+          "#526592",
+          "#7488b8",
+          "#9aadda",
+          "#c3d1f0",
+          "#e7eeff"
+        ]
+      },
+      "done-fill": {
+        "role": "tertiary",
+        "displayName": "Finished Fill",
+        "canonical": "#1c2c58",
+        "tonalRamp": [
+          "#040a1c",
+          "#182446",
+          "#314371",
+          "#506495",
+          "#7288bb",
+          "#99adde",
+          "#c2d1f2",
+          "#e7efff"
+        ]
+      },
+      "on-done-fill": {
+        "role": "tertiary",
+        "displayName": "Finished Text",
+        "canonical": "#ccd7ef",
+        "tonalRamp": [
+          "#080b13",
+          "#202634",
+          "#3c4558",
+          "#5d667b",
+          "#7f899f",
+          "#a4aec3",
+          "#cad1df",
+          "#ebeef6"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#e8edf5",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#24272b",
+          "#41454c",
+          "#62666d",
+          "#858991",
+          "#aaaeb5",
+          "#ced1d6",
+          "#edeef1"
+        ]
+      },
+      "ground-dark": {
+        "role": "neutral",
+        "displayName": "Ground (dark theme)",
+        "canonical": "#080f22",
+        "tonalRamp": [
+          "#070b14",
+          "#1f2637",
+          "#3b455b",
+          "#5b667e",
+          "#7e89a3",
+          "#a3aec6",
+          "#cad1e2",
+          "#ebeef7"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Surface (dark theme)",
+        "canonical": "#121d3b",
+        "tonalRamp": [
+          "#060a18",
+          "#1c253e",
+          "#364465",
+          "#566589",
+          "#7989ae",
+          "#9eaed1",
+          "#c6d1e9",
+          "#e9eefb"
+        ]
+      },
+      "sunk": {
+        "role": "neutral",
+        "displayName": "Sunk",
+        "canonical": "#eef2f8",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#24272a",
+          "#42454a",
+          "#63666b",
+          "#86898f",
+          "#abaeb3",
+          "#cfd1d5",
+          "#edeef0"
+        ]
+      },
+      "sunk-dark": {
+        "role": "neutral",
+        "displayName": "Sunk (dark theme)",
+        "canonical": "#0b142b",
+        "tonalRamp": [
+          "#070b15",
+          "#1e2639",
+          "#39445f",
+          "#596682",
+          "#7b89a7",
+          "#a1aeca",
+          "#c8d1e5",
+          "#eaeef9"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#c2cddf",
+        "tonalRamp": [
+          "#080b11",
+          "#202731",
+          "#3c4554",
+          "#5d6776",
+          "#808a9a",
+          "#a5afbe",
+          "#cbd1dc",
+          "#ebeff4"
+        ]
+      },
+      "line-dark": {
+        "role": "neutral",
+        "displayName": "Line (dark theme)",
+        "canonical": "#2c3d6b",
+        "tonalRamp": [
+          "#050a1c",
+          "#182446",
+          "#314371",
+          "#516496",
+          "#7388bc",
+          "#99adde",
+          "#c2d1f2",
+          "#e7eeff"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Edge",
+        "canonical": "#76859f",
+        "tonalRamp": [
+          "#060b14",
+          "#1d2738",
+          "#38455d",
+          "#58677f",
+          "#7b8aa4",
+          "#a0afc7",
+          "#c8d2e3",
+          "#eaeff7"
+        ]
+      },
+      "edge-dark": {
+        "role": "neutral",
+        "displayName": "Edge (dark theme)",
+        "canonical": "#6e82b4",
+        "tonalRamp": [
+          "#050a1c",
+          "#182445",
+          "#324370",
+          "#526494",
+          "#7488ba",
+          "#9aaddc",
+          "#c3d1f1",
+          "#e8eefe"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#0f1830",
+        "tonalRamp": [
+          "#070b16",
+          "#1e263a",
+          "#394460",
+          "#596683",
+          "#7c89a8",
+          "#a1aecb",
+          "#c8d1e5",
+          "#eaeef9"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Ink (dark theme)",
+        "canonical": "#edf2fb",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#24272c",
+          "#41454c",
+          "#62666e",
+          "#858991",
+          "#aaaeb6",
+          "#ced1d6",
+          "#edeef1"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Second Ink",
+        "canonical": "#465372",
+        "tonalRamp": [
+          "#060b17",
+          "#1d263c",
+          "#384462",
+          "#586686",
+          "#7a89ab",
+          "#a0aece",
+          "#c7d1e7",
+          "#e9eefa"
+        ]
+      },
+      "ink-2-dark": {
+        "role": "neutral",
+        "displayName": "Second Ink (dark theme)",
+        "canonical": "#aebbd8",
+        "tonalRamp": [
+          "#070b14",
+          "#1e2638",
+          "#3a455d",
+          "#5a6680",
+          "#7d89a4",
+          "#a2aec8",
+          "#c9d1e3",
+          "#eaeef8"
+        ]
+      },
+      "need-ink": {
+        "role": "tertiary",
+        "displayName": "Needs-You Ink",
+        "canonical": "#b3290e",
+        "tonalRamp": [
+          "#210000",
+          "#4e0500",
+          "#811500",
+          "#b62c12",
+          "#e0553c",
+          "#fc8971",
+          "#fec0b2",
+          "#ffe9e4"
+        ]
+      },
+      "need-ink-dark": {
+        "role": "tertiary",
+        "displayName": "Needs-You Ink (dark theme)",
+        "canonical": "#ff8f76",
+        "tonalRamp": [
+          "#200000",
+          "#4d0800",
+          "#7f1901",
+          "#a7402a",
+          "#d0654e",
+          "#f38f78",
+          "#ffc0b1",
+          "#ffe9e4"
+        ]
+      },
+      "run-ink": {
+        "role": "tertiary",
+        "displayName": "Running Ink",
+        "canonical": "#0a6638",
+        "tonalRamp": [
+          "#001004",
+          "#003016",
+          "#00542b",
+          "#257849",
+          "#4d9c6b",
+          "#7ac092",
+          "#b0debe",
+          "#def5e5"
+        ]
+      },
+      "run-ink-dark": {
+        "role": "tertiary",
+        "displayName": "Running Ink (dark theme)",
+        "canonical": "#6fdca1",
+        "tonalRamp": [
+          "#001005",
+          "#002f1a",
+          "#075332",
+          "#007a4b",
+          "#2ca169",
+          "#65c591",
+          "#a5e1bd",
+          "#d9f7e4"
+        ]
+      },
+      "stuck-ink": {
+        "role": "tertiary",
+        "displayName": "Stuck Ink",
+        "canonical": "#2450b0",
+        "tonalRamp": [
+          "#00052c",
+          "#021d64",
+          "#113b99",
+          "#325fc1",
+          "#5385e9",
+          "#84adfd",
+          "#bad2fe",
+          "#e6efff"
+        ]
+      },
+      "stuck-ink-dark": {
+        "role": "tertiary",
+        "displayName": "Stuck Ink (dark theme)",
+        "canonical": "#a5c3ff",
+        "tonalRamp": [
+          "#030a1e",
+          "#13244a",
+          "#2b4376",
+          "#4b659b",
+          "#6d88c1",
+          "#93aee3",
+          "#bfd1f6",
+          "#e6efff"
+        ]
+      },
+      "pri": {
+        "role": "primary",
+        "displayName": "Primary Action",
+        "canonical": "#0d1b3e",
+        "tonalRamp": [
+          "#050a1a",
+          "#192542",
+          "#33446b",
+          "#52658f",
+          "#7589b4",
+          "#9baed7",
+          "#c4d1ed",
+          "#e8effd"
+        ]
+      },
+      "pri-dark": {
+        "role": "primary",
+        "displayName": "Primary Action (dark theme)",
+        "canonical": "#ffcf1a",
+        "tonalRamp": [
+          "#110a00",
+          "#302500",
+          "#544305",
+          "#7c6300",
+          "#a68503",
+          "#d1a917",
+          "#eacf7f",
+          "#fbeec7"
+        ]
+      },
+      "pri-hover": {
+        "role": "primary",
+        "displayName": "Primary Action Hover",
+        "canonical": "#24376b",
+        "tonalRamp": [
+          "#04091f",
+          "#15244b",
+          "#2e4277",
+          "#4d649c",
+          "#6f87c2",
+          "#95ade4",
+          "#c0d1f7",
+          "#e7efff"
+        ]
+      },
+      "pri-hover-dark": {
+        "role": "primary",
+        "displayName": "Primary Action Hover (dark theme)",
+        "canonical": "#ffe070",
+        "tonalRamp": [
+          "#100a00",
+          "#2f2600",
+          "#534405",
+          "#7a6400",
+          "#a38702",
+          "#c7ac49",
+          "#e2d194",
+          "#f7efd0"
+        ]
+      },
+      "on-pri": {
+        "role": "primary",
+        "displayName": "On Primary Action",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "on-pri-dark": {
+        "role": "primary",
+        "displayName": "On Primary Action (dark theme)",
+        "canonical": "#0c1530",
+        "tonalRamp": [
+          "#060b17",
+          "#1d253c",
+          "#384463",
+          "#586586",
+          "#7a89ab",
+          "#a0aece",
+          "#c7d1e8",
+          "#e9eefa"
+        ]
+      },
+      "focus": {
+        "role": "neutral",
+        "displayName": "Focus Blue",
+        "canonical": "#1d5fe0",
+        "tonalRamp": [
+          "#000136",
+          "#001d63",
+          "#0138a2",
+          "#1759da",
+          "#4182fe",
+          "#82adfc",
+          "#b9d2fe",
+          "#e6efff"
+        ]
+      },
+      "focus-dark": {
+        "role": "neutral",
+        "displayName": "Focus Blue (dark theme)",
+        "canonical": "#8fb4ff",
+        "tonalRamp": [
+          "#020923",
+          "#0e2253",
+          "#244182",
+          "#4363a8",
+          "#6587cf",
+          "#8cadf0",
+          "#bbd1fd",
+          "#e7efff"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The page title, and the goal title on wide screens."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings, and the goal title on a phone."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Decision titles and questions. State headings, the brand name and the phone header use the same size at 800."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All reading text. Buttons use 700, field labels use 600."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Times, facts, sidebar headings and tab names. Plain facts use 400."
+      },
+      "tile-count": {
+        "displayName": "Tile Count",
+        "purpose": "The criteria count on a tile. This is the only use of 900."
+      },
+      "tile-text": {
+        "displayName": "Tile Text",
+        "purpose": "The goal title on a tile, at most two lines. The state word uses 800. Evidence and the phone filters use the same size. Evidence is 400 with a line height of 1.45."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Commands and code blocks only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "unlit-outline",
+        "value": "inset 0 0 0 2px var(--edge)",
+        "purpose": "Outline of failed and cancelled state labels. Tiles use var(--done). The system has no drop shadows."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-colour",
+        "value": ".15s",
+        "purpose": "Background and border colour of buttons."
+      },
+      {
+        "name": "state-change",
+        "value": ".24s ease-out",
+        "purpose": "A goal that changed state fades in from 25% opacity."
+      },
+      {
+        "name": "toast-in",
+        "value": ".18s ease-out",
+        "purpose": "A toast fades in."
+      },
+      {
+        "name": "drawer",
+        "value": ".2s ease-out",
+        "purpose": "The phone drawer slides in and out."
+      },
+      {
+        "name": "loading",
+        "value": "1.4s ease-in-out .15s infinite alternate",
+        "purpose": "Loading blocks pulse between 12% and 26% opacity."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone-max",
+        "value": "860px"
+      },
+      {
+        "name": "goal-two-columns",
+        "value": "1100px"
+      },
+      {
+        "name": "home-decision-column",
+        "value": "1180px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action of a card or form.",
+      "html": "<button class=\"ds-btn-primary\">Allow</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:9px 18px;box-sizing:border-box;border:1.5px solid var(--pri);border-radius:var(--r);background:var(--pri);color:var(--on-pri);font-family:Overpass,system-ui,sans-serif;font-size:1rem;line-height:1.45;font-weight:700;cursor:pointer;transition:background-color .15s,border-color .15s}.ds-btn-primary:hover{background:var(--pri-hover);border-color:var(--pri-hover)}.ds-btn-primary:active{transform:translateY(1px)}.ds-btn-primary[disabled]{opacity:.55;cursor:default}.ds-btn-primary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The other choice beside a primary action.",
+      "html": "<button class=\"ds-btn\">Deny</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:9px 18px;box-sizing:border-box;border:1.5px solid var(--edge);border-radius:var(--r);background:transparent;color:var(--ink);font-family:Overpass,system-ui,sans-serif;font-size:1rem;line-height:1.45;font-weight:700;cursor:pointer;transition:background-color .15s,border-color .15s}.ds-btn:hover{background:var(--sunk);border-color:var(--ink)}.ds-btn:active{transform:translateY(1px)}.ds-btn[disabled]{opacity:.55;cursor:default}.ds-btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "New Goal Button",
+      "kind": "button",
+      "refersTo": "button-new-goal",
+      "description": "Starts a goal from the navy sidebar. Yellow in both themes.",
+      "html": "<button class=\"ds-new\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" aria-hidden=\"true\"><path d=\"M10 4v12M4 10h12\"/></svg>New goal</button>",
+      "css": ".ds-new{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:9px 18px;box-sizing:border-box;border:1.5px solid var(--yellow);border-radius:var(--r);background:var(--yellow);color:var(--dark-ink);font-family:Overpass,system-ui,sans-serif;font-size:1rem;line-height:1.45;font-weight:700;cursor:pointer;transition:background-color .15s,border-color .15s}.ds-new:hover{background:var(--yellow-2);border-color:var(--yellow-2)}.ds-new:active{transform:translateY(1px)}.ds-new[disabled]{opacity:.55;cursor:default}.ds-new:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "A text input with its label above it.",
+      "html": "<label class=\"ds-label\">Title <input class=\"ds-field\" placeholder=\"Search recipes by ingredient\"></label>",
+      "css": ".ds-label{display:block;color:var(--ink);font-family:Overpass,system-ui,sans-serif;font-size:1rem;line-height:1.45;font-weight:600}.ds-field{display:block;width:100%;box-sizing:border-box;min-height:46px;margin-top:4px;padding:10px 12px;border:1.5px solid var(--edge);border-radius:var(--r);background:var(--surface);color:var(--ink);font:inherit;font-weight:400}.ds-field:hover{border-color:var(--ink)}.ds-field::placeholder{color:var(--ink-2);opacity:1}.ds-field:focus-visible{outline:3px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Filters",
+      "kind": "nav",
+      "description": "Selects which goals the overview shows.",
+      "html": "<div class=\"ds-filters\"><button aria-pressed=\"true\">Active 5</button><button aria-pressed=\"false\">Needs you 4</button><button aria-pressed=\"false\">Finished 5</button></div>",
+      "css": ".ds-filters{display:flex;gap:4px;padding:8px;background:var(--navy)}.ds-filters button{min-height:44px;padding:8px 14px;border:0;border-bottom:4px solid transparent;background:none;color:var(--on-navy-2);font-family:Overpass,system-ui,sans-serif;font-size:1rem;font-weight:700;cursor:pointer}.ds-filters button:hover{color:var(--on-navy);border-color:var(--navy-line)}.ds-filters button[aria-pressed=true]{color:var(--on-navy);border-color:var(--yellow)}.ds-filters button:focus-visible{outline:3px solid var(--yellow);outline-offset:2px;border-radius:var(--r)}"
+    },
+    {
+      "name": "Sidebar Item",
+      "kind": "nav",
+      "refersTo": "side-item",
+      "description": "A project in the navy sidebar. A red block shows what waits.",
+      "html": "<nav class=\"ds-side\"><a class=\"ds-side-item\" href=\"#\" aria-current=\"page\"><span>All goals</span><b>10</b></a><a class=\"ds-side-item\" href=\"#\"><span>garden-api</span><em>2</em><b>3</b></a></nav>",
+      "css": ".ds-side{width:220px;padding:14px;background:var(--navy);color:var(--on-navy);font-family:Overpass,system-ui,sans-serif;font-size:1rem}.ds-side-item{display:flex;align-items:center;gap:8px;min-height:44px;box-sizing:border-box;padding:8px 10px;border-radius:var(--r);color:inherit;text-decoration:none}.ds-side-item:hover{background:var(--navy-2)}.ds-side-item[aria-current]{background:var(--on-navy);color:var(--dark-ink);font-weight:700}.ds-side-item span{flex:1}.ds-side-item b{font-weight:inherit;color:var(--on-navy-2)}.ds-side-item[aria-current] b{color:inherit}.ds-side-item em{min-width:24px;box-sizing:border-box;padding:2px 6px;text-align:center;border-radius:var(--r);background:var(--need);color:var(--dark-ink);font-style:normal;font-size:.8125rem;font-weight:800}.ds-side-item:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}"
+    },
+    {
+      "name": "State Label",
+      "kind": "chip",
+      "refersTo": "state-label-needs",
+      "description": "The state of one goal, with an icon and a word.",
+      "html": "<span class=\"ds-state\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" aria-hidden=\"true\"><path d=\"M10 3.5v8M10 15.5v1\"/></svg>1 approval</span>",
+      "css": ".ds-state{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 5px 8px;border-radius:var(--r);background:var(--need);color:var(--dark-ink);font-family:Overpass,system-ui,sans-serif;font-size:1rem;line-height:1.45;font-weight:800}"
+    },
+    {
+      "name": "Decision Card",
+      "kind": "card",
+      "refersTo": "decision-card",
+      "description": "A request that waits for the user, answered in place.",
+      "html": "<article class=\"ds-decision\"><h3>Push the branch</h3><pre>git push origin search-by-ingredient</pre><div class=\"ds-pair\"><button class=\"ds-btn-primary\">Allow</button><button class=\"ds-btn\">Deny</button></div></article>",
+      "css": ".ds-decision{display:grid;gap:12px;padding:16px;border:2px solid var(--need);border-radius:var(--r);background:var(--surface);color:var(--ink);font-family:Overpass,system-ui,sans-serif;}.ds-decision h3{margin:0;font-size:1.1875rem;line-height:1.2;font-weight:700}.ds-decision pre{margin:0;padding:10px 12px;border-radius:var(--r);background:var(--sunk);font:.8125rem/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.ds-pair{display:flex;flex-wrap:wrap;gap:8px}.ds-pair button{flex:1 1 130px}.ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:9px 18px;box-sizing:border-box;border:1.5px solid var(--pri);border-radius:var(--r);background:var(--pri);color:var(--on-pri);font-family:Overpass,system-ui,sans-serif;font-size:1rem;line-height:1.45;font-weight:700;cursor:pointer;transition:background-color .15s,border-color .15s}.ds-btn-primary:hover{background:var(--pri-hover);border-color:var(--pri-hover)}.ds-btn-primary:active{transform:translateY(1px)}.ds-btn-primary[disabled]{opacity:.55;cursor:default}.ds-btn-primary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}.ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:9px 18px;box-sizing:border-box;border:1.5px solid var(--edge);border-radius:var(--r);background:transparent;color:var(--ink);font-family:Overpass,system-ui,sans-serif;font-size:1rem;line-height:1.45;font-weight:700;cursor:pointer;transition:background-color .15s,border-color .15s}.ds-btn:hover{background:var(--sunk);border-color:var(--ink)}.ds-btn:active{transform:translateY(1px)}.ds-btn[disabled]{opacity:.55;cursor:default}.ds-btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "State Tile",
+      "kind": "card",
+      "refersTo": "tile-needs",
+      "description": "One goal on the phone board.",
+      "html": "<a class=\"ds-tile\" href=\"#\"><span class=\"ds-tile-top\"><b>0/3</b><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" aria-hidden=\"true\"><path d=\"M10 3.5v8M10 15.5v1\"/></svg></span><span class=\"ds-tile-title\">Show frost warnings</span><span class=\"ds-tile-state\">3 questions</span></a>",
+      "css": ".ds-tile{display:flex;flex-direction:column;width:125px;height:104px;box-sizing:border-box;padding:8px 9px 7px;background:var(--need);color:var(--dark-ink);font-family:Overpass,system-ui,sans-serif;font-size:.875rem;line-height:1.2;text-decoration:none}.ds-tile-top{display:flex;justify-content:space-between;align-items:center}.ds-tile-top b{font-size:1.4375rem;font-weight:900}.ds-tile-title{flex:1;margin-top:2px;font-weight:700}.ds-tile-state{font-weight:800}.ds-tile:focus-visible{outline:3px solid var(--yellow);outline-offset:-1px}"
+    },
+    {
+      "name": "Criteria Line",
+      "kind": "custom",
+      "description": "Signature component. One point for each success criterion of a goal.",
+      "html": "<div class=\"ds-criteria\"><div class=\"ds-line\"><i class=\"ds-met\"></i><i class=\"ds-met\"></i><i class=\"\"></i><i class=\"\"></i></div><span>2 of 4 criteria met</span></div>",
+      "css": ".ds-criteria{padding:16px;background:var(--navy);color:var(--on-navy-2);font-family:Overpass,system-ui,sans-serif;font-size:.8125rem}.ds-line{position:relative;display:flex;justify-content:space-between;align-items:center;height:18px;margin-bottom:6px}.ds-line::before,.ds-line::after{content:'';position:absolute;left:0;right:0;top:6px;height:6px;background:var(--run)}.ds-line::before{opacity:.6}.ds-line::after{right:auto;width:33.3%}.ds-line i{position:relative;z-index:1;width:16px;height:16px;box-sizing:border-box;border:3px solid var(--run);border-radius:50%;background:var(--navy)}.ds-line i.ds-met{background:var(--on-navy);border-color:var(--on-navy)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Lit Status Board",
+    "overview": "Central Brain looks like a control panel with lamps. The panel is midnight navy. The controls are safety yellow. Each goal lights up in the flat colour of its state. One look shows which goal stopped for you, and you answer it in the same place.\n\nThe system has two overviews of the same data. A phone shows a board of filled tiles. A wide screen shows a ring for each state, and a line for each goal that branches from the ring. Both use the same state rules, the same icons and the same words.\n\nThe navy panels and the state colours stay the same in light and dark themes. Only the reading surfaces change: page ground, cards, fields and body text. The product is a work tool. Its visuals and its words come from panels, lamps and lines, and from no other theme.",
+    "keyCharacteristics": [
+      "Navy panels, yellow controls, flat state colours.",
+      "Red is reserved for what needs the user.",
+      "Each state has a colour, an icon and a word.",
+      "One sans family carries all text except code.",
+      "Flat surfaces with 4px corners and no drop shadows.",
+      "Success criteria appear as points on a line."
+    ],
+    "rules": [
+      {
+        "name": "The Red Means You Rule",
+        "body": "Red appears only where the user must act, or on a detail of that request such as high risk. Errors and failed checks never use red. A failed check is blue, and an error message is yellow.",
+        "section": "colors"
+      },
+      {
+        "name": "The Three Signals Rule",
+        "body": "A state always shows a colour, an icon and a word. Remove the colour, and the state must still be clear.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dark Ink Rule",
+        "body": "Text on yellow, red, green and blue fills is always Dark Ink (#0c1530), never white.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "All interface text uses sentence case. No label uses capitals or extra letter spacing for effect.",
+        "section": "typography"
+      },
+      {
+        "name": "The Waiting First Rule",
+        "body": "What waits for the user comes first in every group order. On the phone, the board shows at most 6 tiles while decisions wait, so the first decision stays on the first screen.",
+        "section": "layout"
+      },
+      {
+        "name": "The 44 Rule",
+        "body": "Main controls, the evidence toggle and the goal links in decision cards are at least 44px high. Buttons and fields are at least 46px high.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Lamp Rule",
+        "body": "A lit state is one flat fill. It has no glow and no gradient.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep Needs-You Red (#ff5a3c) for items that wait for the user.",
+      "Do show a colour, an icon and a word for every state.",
+      "Do use Dark Ink (#0c1530) on yellow, red, green and blue fills.",
+      "Do use the state inks for coloured text, lines and points on page surfaces. The bright state colours are for fills, borders and text on navy.",
+      "Do place evidence directly below the claim that it proves.",
+      "Do show the full request above Allow and Deny.",
+      "Do keep main controls at least 44px high, and show the 3px focus outline.",
+      "Do use the same terms everywhere: goal, criterion, evidence, worker, decision."
+    ],
+    "donts": [
+      "Don't use red for errors, failed checks or decoration.",
+      "Don't add drop shadows, gradients, glow or blur.",
+      "Don't use more than 4px of corner radius. Circles are only for rings, points and the red dot.",
+      "Don't set interface text in the code font. It is for commands and code.",
+      "Don't add a second type family for headings.",
+      "Don't add continuous motion to a running goal. A worker that runs is quiet.",
+      "Don't borrow words or images from another subject to explain the lines. Name what they show: goals, states and criteria."
+    ]
+  }
+}
