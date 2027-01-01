@@ -27,7 +27,7 @@ const SOURCES: Record<SearchType, { sql: string }> = {
     sql: `SELECT 'learning' AS type, CAST(l.id AS TEXT) AS id, l.learning AS text,
                  bm25(learnings_fts) AS score, l.scope_type AS scopeType, l.scope_id AS scopeId
           FROM learnings_fts f JOIN learnings l ON l.id = f.rowid
-          WHERE learnings_fts MATCH ?`,
+          WHERE learnings_fts MATCH ? AND l.status = 'active'`,
   },
   decision: {
     sql: `SELECT 'decision' AS type, CAST(d.id AS TEXT) AS id, d.decision AS text,

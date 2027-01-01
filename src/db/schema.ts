@@ -163,6 +163,7 @@ export const learnings = sqliteTable('learnings', {
   learning: text('learning').notNull(),
   usefulnessScore: real('usefulness_score').notNull().default(1),
   timesUsed: integer('times_used').notNull().default(0),
+  status: text('status').notNull().default('active'),
   createdAt: text('created_at').notNull(),
   lastUsedAt: text('last_used_at'),
 });

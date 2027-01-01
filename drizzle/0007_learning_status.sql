@@ -1,0 +1,1 @@
+ALTER TABLE `learnings` ADD `status` text DEFAULT 'active' NOT NULL;

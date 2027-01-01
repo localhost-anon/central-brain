@@ -90,8 +90,21 @@ export function markLearningUseful(db: BrainDb, id: number): Learning {
   return db.select().from(learnings).where(eq(learnings.id, id)).get()!;
 }
 
-export function listLearnings(db: BrainDb, opts: { scopeType?: string; scopeId?: string } = {}): Learning[] {
+function setLearningStatus(db: BrainDb, id: number, status: 'active' | 'retired'): Learning {
+  const res = db.update(learnings).set({ status }).where(eq(learnings.id, id)).run();
+  if (res.changes === 0) throw new Error(`Learning not found: ${id}`);
+  return db.select().from(learnings).where(eq(learnings.id, id)).get()!;
+}
+
+/** Hide a learning from search and session context. The row stays, so restoreLearning can undo it. */
+export const retireLearning = (db: BrainDb, id: number): Learning => setLearningStatus(db, id, 'retired');
+export const restoreLearning = (db: BrainDb, id: number): Learning => setLearningStatus(db, id, 'active');
+
+export function listLearnings(db: BrainDb, opts: {
+  scopeType?: string; scopeId?: string; includeInactive?: boolean;
+} = {}): Learning[] {
   const conds = [];
+  if (!opts.includeInactive) conds.push(eq(learnings.status, 'active'));
   if (opts.scopeType) conds.push(eq(learnings.scopeType, opts.scopeType));
   if (opts.scopeId) conds.push(eq(learnings.scopeId, opts.scopeId));
   const q = db.select().from(learnings);

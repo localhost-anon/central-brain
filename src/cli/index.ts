@@ -17,6 +17,7 @@ import * as projects from '../services/projects.js';
 import * as knowledge from '../services/knowledge.js';
 import * as decisions from '../services/decisions.js';
 import * as context from '../services/context.js';
+import { auditMemory, STALE_DAYS } from '../services/audit.js';
 import { recommendModel, type Complexity } from '../services/model.js';
 import { scanProjects } from '../services/scanner.js';
 import * as fail from '../services/failures.js';
@@ -223,6 +224,10 @@ learn.command('add <learning>').option('-s, --scope <scopeType>').option('--scop
 learn.command('search <query>')
   .action((query) => runAsync(async () => out(await hybridSearch(db(), embedder(), query, { types: ['learning'] }))));
 learn.command('useful <id>').action((id) => run(() => out(knowledge.markLearningUseful(db(), Number(id)))));
+learn.command('retire <id>').description('hide a learning from search and session context (nothing is deleted)')
+  .action((id) => run(() => out(knowledge.retireLearning(db(), Number(id)))));
+learn.command('restore <id>').description('undo a retire')
+  .action((id) => run(() => out(knowledge.restoreLearning(db(), Number(id)))));
 
 // ---- decision / observation / approval ----
 const dec = program.command('decision');
@@ -253,11 +258,19 @@ ctx.command('get').option('-g, --goal <goalId>').option('--current')
   .option('-b, --budget <n>', 'max items', '30')
   .action((o) => run(() => {
     // getContext returns { schemaPending: true, notice } instead of querying a stale schema.
-    out(context.getContext(db({ migrate: false }), { goalId: o.goal, budget: Number(o.budget) }));
+    out(context.getContext(db({ migrate: false }), { goalId: o.goal, budget: Number(o.budget), cwd: process.cwd() }));
   }));
 ctx.command('search <query>').option('-n, --limit <n>')
   .action((query, o) => runAsync(async () => out(await hybridSearch(db(), embedder(), query, {
     limit: o.limit ? Number(o.limit) : undefined,
+  }))));
+
+// ---- audit ----
+program.command('audit').description('report stale, near-duplicate, never-used and badly scoped memory (read-only)')
+  .option('--stale-days <n>', 'days since verified or created', String(STALE_DAYS))
+  .option('-n, --limit <n>', 'max items listed per section', '20')
+  .action((o) => run(() => out(auditMemory(db({ migrate: false }), {
+    model: embedder().model, staleDays: Number(o.staleDays), limit: Number(o.limit),
   }))));
 
 // ---- failures ----
