@@ -14,10 +14,20 @@ const PATTERNS: RegExp[] = [
   /\b[a-f0-9]{32,}\b/gi, // hex keys; also hides file hashes
 ];
 
-// name=value, "name": "value", --name value, "the password is value"
-const NAMED = /((?:pass(?:word|wd|phrase|code)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|credentials?|otp|totp|pin)[A-Za-z0-9_]*["'`]?\s*(?:[:=]+|\bis\b)\s*["'`]?)([^\s"'`,;)}\]]{4,})/gi;
-const FLAG = /(--?(?:password|token|secret|api-key|pass)[ =])(\S{4,})/gi;
-const AUTH = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/g;
+// name=value, "name": "value", --name value, "the password is value". A quote can carry a backslash (JSON inside a string).
+const NAME = String.raw`(?:pass(?:word|wd|phrase|code)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|credentials?|otp|totp|pin)[A-Za-z0-9_]*\\?["'\`]?`;
+const SEP = String.raw`\s*(?:[:=]+|\bis\b)\s*`;
+const QUOTED = String.raw`(\\?["'\`])(?:(?!\2)(?:\\.|[^\n\\]))+\2`;
+const NAMED_QUOTED = new RegExp(`(${NAME}${SEP})${QUOTED}`, 'gi');
+const FLAG_QUOTED = new RegExp(String.raw`(--?(?:password|passphrase|token|secret|api-key|pass)[ =])${QUOTED}`, 'gi');
+// A password or passphrase without quotes can have spaces, so the rest of the line goes.
+const PASSWORD_REST = new RegExp(String.raw`(pass(?:word|wd|phrase|code)[A-Za-z0-9_]*\\?["'\`]?${SEP})(?!\\?["'\`]\[secret\])\S.*`, 'gi');
+const NAMED = new RegExp(String.raw`(${NAME}(${SEP})\\?["'\`]?)([^\s"'\`,;)}\]]{4,})`, 'gi');
+const FLAG = /(--?(?:password|passphrase|token|secret|api-key|pass)[ =])(\S{4,})/gi;
+// The whole value of a login header, whatever the scheme.
+const HEADER = /\b((?:proxy-)?authorization|(?:set-)?cookie|x-[a-z-]{0,40}(?:key|token|secret|auth)[a-z-]{0,40})(\\?["'`]?\s*[:=]\s*\\?["'`]?)[^\n"'`\\]+/gi;
+const BEARER = /\b(Bearer)\s+[A-Za-z0-9._~+/=-]{8,}/gi;
+const BASIC = /\b([Bb]asic|BASIC)\s+(?=\S*[A-Z0-9=])[A-Za-z0-9+/=_-]{8,}/g; // "basic understanding" is prose
 const URL_LOGIN = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]*:)[^\s@/]+@/gi;
 const EMAIL = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const LONG = /[A-Za-z0-9_+=-]{28,}/g;
@@ -27,17 +37,20 @@ const WITH_DIGIT = /[^\s"'`,;()[\]]*\d[^\s"'`,;()[\]]*/g;
 // A letter, a digit and a password symbol in one short word: a password on any line.
 const STRONG = /(?<![^\s"'`,;:=()[\]])(?=[^\s"'`]*[A-Za-z])(?=[^\s"'`]*\d)(?=[^\s"'`]*[@#$%^&*!])[A-Za-z0-9@#$%^&*!_+-]{6,64}(?![A-Za-z0-9@#$%^&*!_+/.:-])/g;
 
-/** Plain words after "token is …" are prose, not a value. Passwords get no such benefit. */
-const isProse = (name: string, v: string) => !/^(pass|pin|otp|totp)/i.test(name) && /^[a-z]+[.!?]?$/.test(v);
+/** A plain word after "token is" is prose, not a value. After "=" or ":", and for passwords, it is a value. */
+const isProse = (name: string, sep: string, v: string) => sep.trim().toLowerCase() === 'is' && !/^(pass|pin|otp|totp)/i.test(name) && !/["'`]$/.test(name) && /^[a-z]+[.!?]?$/.test(v);
 const looksRandom = (s: string) => /[a-z]/.test(s) && /[A-Z]/.test(s) && (s.match(/\d/g)?.length ?? 0) >= 3;
 
 export function redact(text: string): string {
   let t = text;
   for (const p of PATTERNS) t = t.replace(p, MARK);
   t = t.replace(URL_LOGIN, `$1${MARK}@`);
-  t = t.replace(AUTH, `$1 ${MARK}`);
-  t = t.replace(FLAG, `$1${MARK}`);
-  t = t.replace(NAMED, (all, name: string, value: string) => (isProse(name, value) ? all : `${name}${MARK}`));
+  t = t.replace(HEADER, `$1$2${MARK}`);
+  t = t.replace(BEARER, `$1 ${MARK}`).replace(BASIC, `$1 ${MARK}`);
+  t = t.replace(FLAG_QUOTED, `$1$2${MARK}$2`).replace(NAMED_QUOTED, `$1$2${MARK}$2`);
+  t = t.replace(FLAG, (all, flag: string, value: string) => (value.includes(MARK) ? all : `${flag}${MARK}`));
+  t = t.replace(PASSWORD_REST, `$1${MARK}`);
+  t = t.replace(NAMED, (all, name: string, sep: string, value: string) => (value.startsWith('[secret') || isProse(name, sep, value) ? all : `${name}${MARK}`));
   t = t.replace(EMAIL, '[email]');
   t = t.replace(PASSWORD_LINE, line => line.replace(WITH_DIGIT, w => (w.length >= 4 ? MARK : w)));
   t = t.replace(STRONG, MARK);

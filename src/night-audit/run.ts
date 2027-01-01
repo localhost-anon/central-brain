@@ -93,7 +93,7 @@ function brainNotes(db: BrainDb, dir: string, reports: Report[]): string {
   const decisions = readDecisions(dir);
   const proposed = reports.flatMap(r => r.findings).map(f => `- ${f.title} (${decisions[f.id]?.decision ?? 'not decided yet'})`);
   const goals = listGoals(db).filter(g => !['COMPLETED', 'FAILED', 'CANCELLED'].includes(g.status)).map(g => `- ${g.title}`);
-  const learnings = listLearnings(db).slice(-120).map(l => `- ${l.learning.replace(/\s+/g, ' ').slice(0, 220)}`);
+  const learnings = listLearnings(db).slice(-120).map(l => `- ${redact(l.learning).replace(/\s+/g, ' ').slice(0, 220)}`);
   return redact(`# Already proposed\n${proposed.join('\n') || '- none'}\n\n# Active goals\n${goals.join('\n') || '- none'}\n\n# Known learnings\n${learnings.join('\n') || '- none'}`);
 }
 

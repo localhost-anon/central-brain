@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createTestDb } from './helpers.js';
 import { fakeEmbedder } from '../src/services/embedder.js';
 import { addProject } from '../src/services/projects.js';
+import { addLearning } from '../src/services/knowledge.js';
 import { createGoal, getGoal, listGoals } from '../src/services/goals.js';
 import { goalProject } from '../src/services/goal-project.js';
 import { startUiServer } from '../src/web/server.js';
@@ -60,6 +61,24 @@ describe('redact', () => {
     'the demo password starts with a plant and then comes q7#w8e9r0', 'Type `fern` and then `q7#w8e9r0` as the password',
     'q7#w8e9r0', 'use `q7#w8e9r0`.', 'I typed fern-q7#w8e9r0 there',
   ])('hides a password that stands apart from its name: %s', (s) => { expect(redact(s)).not.toContain('w8e9r0'); });
+  it.each([
+    'password: "maple river stone"', "DB_PASSWORD='maple river stone'", '--password "maple river stone"', 'the password is maple river stone',
+    'passphrase = maple, river; stone)', '{"password":"maple \\"river\\" stone"}', '{\\"password\\":\\"maple river stone\\"}', 'password: "maple river stone',
+    '--passphrase=`maple river stone`', 'secret: "maple, river; stone)"',
+  ])('hides every word of a passphrase: %s', (s) => { expect(redact(s)).not.toMatch(/maple|river|stone/); });
+  it.each(['password', 'passwd', 'secret', 'token', 'api_key', 'access_key', 'private_key', 'client_secret', 'credentials'])('hides a plain word after %s', (name) => {
+    for (const s of [`${name}=maple`, `${name}: maple`, `"${name}": "maple"`, `${name.toUpperCase()}=maple`, `${name} is "maple"`]) expect(redact(s)).not.toContain('maple');
+  });
+  it.each([
+    'authorization: bearer maplemaple', 'Authorization: basic bWFwbGU6bWFwbGU=', 'AUTHORIZATION: Digest maple', 'Proxy-Authorization: maple', 'Cookie: a=maple; b=maple',
+    'x-api-key: maple', 'X-Auth-Token: maple', "curl -H 'x-api-key: maple'", '{"authorization":"maple x"}', 'sent bearer maplemaple', 'BASIC bWFwbGU6bWFwbGU=',
+  ])('hides a login header in any letter case: %s', (s) => { expect(redact(s)).not.toMatch(/maple|bWFwbGU/); });
+  it('keeps the other fields next to a quoted secret', () => {
+    expect(redact('{"password":"maple river","user":"kim"}')).toBe('{"password":"[secret]","user":"kim"}');
+  });
+  it('gives the same text when it runs twice', () => {
+    for (const s of ['password: "maple river"', 'token=maple', 'x-api-key: maple', '--password "maple river" --host a', 'the token is missing, a basic understanding helps']) expect(redact(redact(s))).toBe(redact(s));
+  });
   it('hides a PIN written anywhere on the line', () => { expect(redact('for the TV use 4821, that is the PIN')).not.toContain('4821'); });
   it('hides a private key block, also when it is cut off', () => {
     const head = ['-----BEGIN OPENSSH PRIVATE', ' KEY-----'].join('');
@@ -158,6 +177,16 @@ describe('runAudit', () => {
     await runAudit(db, { now: NOW, root, dir, command: FAKE });
     expect(fs.readFileSync(log, 'utf8')).not.toContain(s);
     for (const f of fs.readdirSync(dir)) expect(fs.readFileSync(path.join(dir, f), 'utf8')).not.toContain(s);
+  });
+
+  it('hides a secret in a learning before it shortens the learning', async () => {
+    const db = createTestDb();
+    addLearning(db, { learning: `${'x '.repeat(104)}${SECRETS[0]} tail` }); // the cut at 220 falls inside the key
+    write([entry('user', 'hello')]); answer();
+    await runAudit(db, { now: NOW, root, dir, command: FAKE });
+    const { prompt } = JSON.parse(fs.readFileSync(log, 'utf8'));
+    expect(prompt).toContain('# Known learnings\n- x x');
+    expect(prompt).not.toContain(SECRETS[0]!.slice(0, 8));
   });
 
   it('keeps at most 5 findings and drops those without real evidence', async () => {

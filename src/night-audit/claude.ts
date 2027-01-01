@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { redact } from './redact.js';
 
 /** One headless Claude call that can only read its prompt and answer: no tools, MCP, hooks or skills. */
 export interface ClaudeAnswer { output: unknown; costUsd: number | null }
@@ -29,7 +30,7 @@ export function askClaude(o: {
       if (signal) return reject(new Error(`Claude was stopped (${signal}), probably by the time limit`));
       if (code !== 0 || !r || r.is_error) {
         const why = String(r?.result ?? '') || err.trim() || 'no output';
-        return reject(new Error(`Claude failed (exit ${code}): ${why.slice(0, 300)}`));
+        return reject(new Error(`Claude failed (exit ${code}): ${redact(why).slice(0, 300)}`));
       }
       if (!r.structured_output) return reject(new Error('Claude gave no structured answer'));
       resolve({ output: r.structured_output, costUsd: typeof r.total_cost_usd === 'number' ? r.total_cost_usd : null });
