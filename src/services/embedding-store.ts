@@ -23,7 +23,7 @@ export function gatherEmbeddable(db: BrainDb): EmbeddableRow[] {
   for (const k of db.select().from(knowledge).where(eq(knowledge.status, 'active')).all()) {
     rows.push({ type: 'knowledge', id: String(k.id), text: k.statement, scopeType: k.scopeType, scopeId: k.scopeId });
   }
-  for (const l of db.select().from(learnings).all()) {
+  for (const l of db.select().from(learnings).where(eq(learnings.status, 'active')).all()) {
     rows.push({ type: 'learning', id: String(l.id), text: l.learning, scopeType: l.scopeType, scopeId: l.scopeId });
   }
   for (const d of db.select().from(decisions).all()) {

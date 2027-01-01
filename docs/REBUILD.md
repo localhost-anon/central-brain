@@ -134,7 +134,7 @@ bin/brain-claude             # launches claude with the Brain-recommended model
 hooks/session-start.sh       # SessionStart
 hooks/user-prompt.sh         # UserPromptSubmit
 hooks/stop.sh                # Stop + PreCompact
-drizzle/0000..0006_*.sql     # migrations (+ drizzle/meta/_journal.json, snapshots)
+drizzle/0000..0007_*.sql     # migrations (+ drizzle/meta/_journal.json, snapshots)
 scripts/check-migration-on-copy.ts
 src/ids.ts
 src/db/{schema,connection,backup}.ts
@@ -231,6 +231,7 @@ Generate the schema migrations with `npm run db:generate` after editing `schema.
 | `0002_funny_jack_power.sql` | `embeddings` + its unique index, and later column additions |
 | `0003_observations_fts.sql` | Hand-written FTS5 for observations |
 | `0004`–`0006` | Additive changes that bring the schema to §5: question fields, rules-v1 columns and tables (verify method, coverage, verdict, principle acks, work↔requirement links, `rules_version`), and web-UI tables and columns (worker runs/events, approval run fields, `goal_projects`) |
+| `0007_learning_status.sql` | `learnings.status`, so a learning can be retired without deletion |
 
 A from-scratch rebuild may collapse these into fewer files. It must end with exactly the schema in §5 and §6.
 
@@ -341,7 +342,7 @@ A **principle** is a knowledge row with `category = 'principle'`, scope GLOBAL o
 
 ### 5.14 `learnings`
 
-`id` PK AI · `scope_type` · `scope_id` · `trigger` · `learning` NOT NULL · `usefulness_score` real NOT NULL default 1 · `times_used` integer NOT NULL default 0 · `created_at` NOT NULL · `last_used_at`.
+`id` PK AI · `scope_type` · `scope_id` · `trigger` · `learning` NOT NULL · `usefulness_score` real NOT NULL default 1 · `times_used` integer NOT NULL default 0 · `status` NOT NULL default `active` (`active` \| `retired`) · `created_at` NOT NULL · `last_used_at`.
 
 ### 5.15 `observations`
 
@@ -619,7 +620,9 @@ Return `{ goalId, rulesVersion, converged, findings, criteria:[{id, description,
 | `questions.ts` | add/answer/dismiss/list, brain upsert, clarification status |
 | `work.ts` | work units, dependencies, serves-links, `readyWorkUnits` |
 | `decisions.ts` | decisions, observations, approvals (`addApproval`, `resolveApproval`) |
-| `knowledge.ts` | knowledge add/get/verify/invalidate/supersede/list; learnings add/useful/list |
+| `knowledge.ts` | knowledge add/get/verify/invalidate/supersede/list; learnings add/useful/retire/restore/list (active only by default) |
+| `scope.ts` | `isGlobalScope`, `scopeKey`: scope comparison that accepts mixed case and missing types |
+| `audit.ts` | `auditMemory`: read-only report (§12.1) |
 | `projects.ts` | projects and repos |
 | `scanner.ts` | workspace discovery and registration |
 | `goal-project.ts` | goal's project, cwd link, one-time inference |
@@ -757,7 +760,7 @@ It touches the goal and returns the goal, the requirements, completed/pending/re
 | type | text | filter |
 |---|---|---|
 | knowledge | statement | `status = 'active'` only |
-| learning | learning | |
+| learning | learning | `status = 'active'` only |
 | decision | decision | |
 | failure | error_message | scope = NULL |
 | goal | title | scope = `GOAL`, `goal:<id>` |
@@ -804,21 +807,31 @@ It touches the goal and returns the goal, the requirements, completed/pending/re
 
 ## 12. Context for sessions
 
-`getContext(db, {goalId?, budget=30})` is the payload the SessionStart hook injects:
+`getContext(db, {goalId?, budget=30, cwd?})` is the payload the SessionStart hook injects:
 
 - If migrations are pending, return `{ schemaPending: true, notice }`.
 - `goal` = the given goal, else `currentGoal`.
 - `requirements` and open work units (not completed or skipped) of that goal.
 - Four capped categories, split by budget:
   - decisions of the goal;
-  - knowledge, ranked: goal-scoped first, then GLOBAL, then others; inside each bucket, most recently verified/created first, then by confidence;
-  - learnings, sorted by usefulness, then by times used;
+  - knowledge, ranked: goal-scoped first, then the project of `cwd` (`projectForPath`), then GLOBAL, then others; inside each bucket, most recently verified/created first, then by confidence;
+  - active learnings, in the same bucket order; inside each bucket, by times used, then newest;
   - up to 10 related goals.
 
   Each category gets `floor(budget/4)`. Leftover budget backfills in that order.
+- `project`: `{id, name}` of the registered project of `cwd`, or null.
 - `recommendedModel`, `openMaterialQuestions` count.
 - `staleGoals` and `staleNotice`: `"<n> stale goals: <ids> — complete, cancel or resume"`.
 - `schemaPending: false`.
+
+### 12.1 Memory audit
+
+`auditMemory(db, {model, staleDays=60, minSimilarity=0.88, limit=20})` reads active knowledge and learnings and never writes. If migrations are pending, it returns the schema notice. Each section is `{total, items}`, where `items` holds the first `limit` findings and each finding has an `action`:
+
+- `stale`: `staleDays` or more since the entry was verified (for a learning: marked useful), else created.
+- `nearDuplicates`: cosine of the stored vectors at or above `minSimilarity`, or equal text. It compares two entries only when they have the same scope or one is global.
+- `neverUsed`: learnings with `times_used` 0. Newer ones than `staleDays` get a "keep" action.
+- `inconsistentScopes`: no type, type not upper case, type that does not match the ID, PROJECT/GOAL type without an ID, or an ID that does not exist.
 
 ---
 
@@ -855,7 +868,8 @@ The entry point is `src/cli/index.ts` (commander, `program.parseAsync()` at the 
 | `repo add <name> [--project --path --remote --branch --language --framework]` / `list [--project]` | |
 | `knowledge add <statement> [-s scope=GLOBAL] [--scope-id] [-c] [--confidence] [--source] [--source-ref]` | |
 | `knowledge search <q> [-n]` / `verify <id>` / `invalidate <id>` / `supersede <id> <statement>` | |
-| `learning add <text> [-s] [--scope-id] [--trigger]` / `search <q>` / `useful <id>` | |
+| `learning add <text> [-s] [--scope-id] [--trigger]` / `search <q>` / `useful <id>` / `retire <id>` / `restore <id>` | |
+| `audit [--stale-days 60] [-n limit]` | `auditMemory`, passive open |
 | `decision add <text> [-g] [-r] [--alternatives] [--risk] [--irreversible]` / `list [-g]` | |
 | `observe <text> [-g] [-s] [--scope-id]` | |
 | `approval add <action> [--risk=IRREVERSIBLE] [-g]` / `resolve <id> <status>` | |
@@ -926,6 +940,8 @@ Commander detail: call `program.enablePositionalOptions()` and `uiCmd.enablePosi
 | `brain_learning_add` | learning, scopeType?, scopeId?, trigger? | Store reusable experience-derived guidance |
 | `brain_learning_search` | query, limit? | Hybrid (FTS + semantic) search over learnings |
 | `brain_learning_useful` | id | Record that a learning was useful |
+| `brain_learning_retire` | id | Hide a learning from search and session context, after user approval |
+| `brain_audit` | staleDays?, limit? | Read-only memory audit |
 | `brain_decision_add` | decision, goalId?, reason?, alternatives?, riskLevel?, reversible?, scopeType?, scopeId? | Record a decision with reasoning |
 | `brain_observation_add` | observation, goalId?, workUnitId?, scopeType?, scopeId? | Record an observed fact during execution |
 | `brain_approval_add` | action, riskLevel (default IRREVERSIBLE), goalId?, decisionId? | Record a pending approval for a risky/irreversible action |
@@ -948,7 +964,7 @@ Commander detail: call `program.enablePositionalOptions()` and `uiCmd.enablePosi
 | `brain_question_dismiss` | id, reason | Dismiss a question as not material (reason required) |
 | `brain_question_list` | goalId, open? | List a goal's questions (open = pending only) |
 
-That is 52 tools. Enum values match §5 and §9.1.
+That is 54 tools. Enum values match §5 and §9.1.
 
 ---
 

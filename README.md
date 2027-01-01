@@ -88,6 +88,8 @@ create → intake → lock → plan (work units) → start → work → verify �
 
 **Rules versions.** Goals locked before these rules shipped stay on `rules_version 0` and keep the original, simpler completion check. Every goal locked afterwards gets `rules_version 1`.
 
+**Memory upkeep.** Session context shows entries of the current goal first, then the project of the current folder, then global ones. Learnings rank by times used, then newest. `brain audit` lists entries that need attention and suggests a command for each; it changes nothing. Approve each entry before you retire or invalidate it. `brain learning restore` undoes a retire.
+
 **Staleness.** Open goals with no activity for `BRAIN_STALE_DAYS` (default 7) are skipped by `brain goal current` and listed at session start. Close them with `goal complete`, or retire them with `brain goal cancel <id> <reason>`.
 
 ## Command reference
@@ -108,7 +110,8 @@ create → intake → lock → plan (work units) → start → work → verify �
 | `observe` | `observe <text> [-g <goalId>]` |
 | `approval` | `add`, `resolve` (gates for irreversible actions) |
 | `knowledge` | `add`, `search`, `verify`, `invalidate`, `supersede` |
-| `learning` | `add`, `search`, `useful` |
+| `learning` | `add`, `search`, `useful`, `retire` (hide from search and session context), `restore` |
+| `audit` | `audit [--stale-days 60] [--limit 20]`: read-only report of stale, near-duplicate, never-used and badly scoped memory |
 | `project` / `repo` | `project add\|list\|show\|scan`, `repo add\|list` |
 | `context` | `get [--current] [--budget N]`, `search <query>` |
 | `embed` | `reindex` (local ONNX embeddings; all searches are hybrid FTS + vector) |

@@ -13,9 +13,13 @@ import { listKnowledge, listLearnings } from './knowledge.js';
 import { listDecisions } from './decisions.js';
 import { recommendModel } from './model.js';
 import { search } from './search.js';
+import { projectForPath, type GoalProjectRef } from './goal-project.js';
+import { isGlobalScope, type Scoped } from './scope.js';
 
 export interface BrainContext {
   goal: Goal | null;
+  /** Registered project of the caller's folder; its entries rank before global ones. */
+  project: GoalProjectRef | null;
   requirements: Requirement[];
   workUnits: WorkUnit[];
   decisions: Decision[];
@@ -35,24 +39,40 @@ export interface SchemaPendingContext {
   notice: string;
 }
 
-function rankKnowledge(rows: Knowledge[], goalId?: string): Knowledge[] {
-  const bucket = (k: Knowledge) =>
-    goalId && k.scopeId === `goal:${goalId}` ? 0 : k.scopeType === 'GLOBAL' ? 1 : 2;
+/** Session order: current goal, current project, global, then everything else. */
+function scopeBucket(r: Scoped, goalId?: string, projectId?: string): number {
+  if (goalId && r.scopeId === `goal:${goalId}`) return 0;
+  if (projectId && r.scopeId === `project:${projectId}`) return 1;
+  return isGlobalScope(r) ? 2 : 3;
+}
+
+function rankKnowledge(rows: Knowledge[], goalId?: string, projectId?: string): Knowledge[] {
   return [...rows].sort(
     (a, b) =>
-      bucket(a) - bucket(b) ||
+      scopeBucket(a, goalId, projectId) - scopeBucket(b, goalId, projectId) ||
       (b.lastVerifiedAt ?? b.createdAt).localeCompare(a.lastVerifiedAt ?? a.createdAt) ||
       b.confidence - a.confidence
   );
 }
 
+function rankLearnings(rows: Learning[], goalId?: string, projectId?: string): Learning[] {
+  return [...rows].sort(
+    (a, b) =>
+      scopeBucket(a, goalId, projectId) - scopeBucket(b, goalId, projectId) ||
+      b.timesUsed - a.timesUsed ||
+      b.createdAt.localeCompare(a.createdAt) ||
+      b.id - a.id
+  );
+}
+
 export function getContext(
-  db: BrainDb, opts: { goalId?: string; budget?: number } = {},
+  db: BrainDb, opts: { goalId?: string; budget?: number; cwd?: string } = {},
 ): BrainContext | SchemaPendingContext {
   // Passive path (SessionStart hook): never query columns a pending migration adds.
   if (pendingMigrations(db) > 0) return { schemaPending: true, notice: SCHEMA_NOTICE };
   const budget = opts.budget ?? 30;
   const goal = opts.goalId ? getGoal(db, opts.goalId) : currentGoal(db) ?? null;
+  const project = opts.cwd ? projectForPath(db, opts.cwd) : null;
 
   const requirements = goal ? listRequirements(db, goal.id) : [];
   const workUnits = goal
@@ -60,9 +80,8 @@ export function getContext(
     : [];
 
   const decisionsAll = goal ? listDecisions(db, { goalId: goal.id }) : [];
-  const knowledgeAll = rankKnowledge(listKnowledge(db), goal?.id);
-  const learningsAll = listLearnings(db)
-    .sort((a, b) => b.usefulnessScore - a.usefulnessScore || b.timesUsed - a.timesUsed);
+  const knowledgeAll = rankKnowledge(listKnowledge(db), goal?.id, project?.id);
+  const learningsAll = rankLearnings(listLearnings(db), goal?.id, project?.id);
   const relatedAll = listGoals(db)
     .filter(g => g.id !== goal?.id)
     .slice(0, 10)
@@ -97,6 +116,7 @@ export function getContext(
 
   return {
     goal,
+    project: project ? { id: project.id, name: project.name } : null,
     requirements,
     workUnits,
     decisions: decisionsAll.slice(0, caps[0]),

@@ -1331,6 +1331,8 @@ CREATE TABLE learnings (
 
     times_used INTEGER DEFAULT 0,
 
+    status TEXT NOT NULL DEFAULT 'active',   -- active | retired
+
     created_at TEXT NOT NULL,
 
     last_used_at TEXT
@@ -1597,8 +1599,9 @@ brain context get --goal GOAL-42 --budget 30
 ```
 
 * `--budget N` caps total returned items (default 30), allocated across categories (knowledge, learnings, decisions, failures, related goals)
-* within each category, items are ranked by scope proximity → recency (`last_verified_at` / `created_at`) → confidence → historical usefulness
-* only `active` knowledge is eligible (§28)
+* scope proximity ranks first: current goal → project of the current folder → global → everything else
+* inside one scope, knowledge ranks by recency (`last_verified_at` / `created_at`) → confidence; learnings rank by times used → newest
+* only `active` knowledge (§28) and `active` learnings (§29) are eligible
 * output is compact JSON intended for direct prompt injection
 
 ---
@@ -1675,6 +1678,10 @@ brain learning add
 brain learning search "postgres migration"
 
 brain learning useful 17
+
+brain learning retire 17     # hide from search and context; `restore` undoes it
+
+brain audit                  # read-only: stale, near-duplicate, never-used, badly scoped
 
 brain learning list --project prospera
 ```
