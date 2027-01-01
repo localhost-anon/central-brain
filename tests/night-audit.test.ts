@@ -78,6 +78,26 @@ describe('redact', () => {
     `password='ma'\\''maple river'`, `password='a'"'"'maple river'`, 'password="maple""river stone"', 'token = "maple" + "river stone"', `--password=maple${SECRETS[4]}river`,
     '["--password", "maple river"]', "headers['Authorization'] = 'Token maple'", "set('token', 'maple river')", "'token' => 'maple'", 'token=map\\ maple',
   ])('hides the complete value: %s', (s) => { expect(redact(s)).not.toMatch(/maple|river|stone/); });
+  it('hides a value after a login scheme or a second name', () => {
+    const leaks: string[] = [];
+    for (const first of ['token: ', 'secret=', 'credentials: ', '--token ', '--secret=', 'api_key = ', 'credentials: {"', 'url?token=abcd&'])
+      for (const then of ['Bearer ', 'Basic ', 'Token ', 'Digest ', 'password: ', 'password = ', 'password=', 'password is ', 'passphrase: ', 'token: ', 'api_key=', 'secret: token: ', 'password": "', 'token: Bearer '])
+        for (const v of ['maplemaple', 'bWFwbGU6bWFwbGU=', '"maple river"', "'maple'\\''river stone'", ...(/pass/.test(then) ? ['maple river stone', 'hunter22'] : [])]) {
+          if (/[{]"$/.test(first) !== /": "$/.test(then) || (/": "$/.test(then) && /["']/.test(v))) continue;
+          const line = first + then + v, r = redact(line);
+          if (/maple|river|stone|bWFw|hunter/.test(r) || /maple|river|stone|bWFw|hunter/.test(redact(r))) leaks.push(`${line}  =>  ${r}`);
+        }
+    expect(leaks).toEqual([]);
+  });
+  it('hides an unquoted password with spaces after a flag, and keeps the next option', () => {
+    expect(redact('db --password=maple river --host db')).toBe('db --password=[secret] --host db');
+    expect(redact(`token: ${'secret' + 'maple1234'}=`)).toBe('token: [secret]');
+    expect(redact('pin_password = maple river')).toBe('pin_password = [secret]');
+  });
+  it('keeps the password rule on a line where another rule hides the word', () => {
+    expect(redact('token: password hunter22')).not.toContain('hunter22');
+    expect(redact('Bearer\nmaplemaple1\nthe password was hunter22')).not.toMatch(/maple|hunter/);
+  });
   it('hides every value that a shell or JSON can quote, up to three levels deep', () => {
     const sh = (v: string) => `'${v.replace(/'/g, `'\\''`)}'`, sh2 = (v: string) => `'${v.replace(/'/g, `'"'"'`)}'`, dq = (v: string) => `"${v.replace(/[\\"$`]/g, '\\$&')}"`;
     const leaks: string[] = [];
@@ -98,7 +118,7 @@ describe('redact', () => {
   });
   it('stays fast on hostile text', () => {
     const start = performance.now();
-    for (const s of ['password: "' + 'a\\'.repeat(20_000), 'token'.repeat(20_000), 'x-' + 'key-'.repeat(20_000), 'token="a'.repeat(5_000), 'cookie: '.repeat(10_000), "token is 'b ".repeat(5_000), 'a-'.repeat(40_000), '\\'.repeat(80_000), 'token=\\"'.repeat(8_000)]) redact(s);
+    for (const s of ['password: "' + 'a\\'.repeat(20_000), 'token'.repeat(20_000), 'x-' + 'key-'.repeat(20_000), 'token="a'.repeat(5_000), 'cookie: '.repeat(10_000), "token is 'b ".repeat(5_000), 'a-'.repeat(40_000), '\\'.repeat(80_000), 'token=\\"'.repeat(8_000), 'token is '.repeat(8_000), 'token: bearer '.repeat(6_000), '--password=a '.repeat(6_000)]) redact(s);
     expect(performance.now() - start).toBeLessThan(3000);
   });
   it('keeps the rest of a command after a secret', () => {
