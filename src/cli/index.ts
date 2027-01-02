@@ -11,12 +11,14 @@ import { ChangeFeed } from '../web/change-feed.js';
 import { startUiServer } from '../web/server.js';
 import { Notifier, loadNtfyConfig, ntfySender, NTFY_CONFIG_PATH } from '../web/notifier.js';
 import { backupDb } from '../db/backup.js';
+import { agentFromEnv, readDefaultAgent } from '../services/agents.js';
 import * as goals from '../services/goals.js';
 import * as work from '../services/work.js';
 import * as projects from '../services/projects.js';
 import * as knowledge from '../services/knowledge.js';
 import * as decisions from '../services/decisions.js';
 import * as context from '../services/context.js';
+import { auditMemory, STALE_DAYS } from '../services/audit.js';
 import { recommendModel, type Complexity } from '../services/model.js';
 import { scanProjects } from '../services/scanner.js';
 import * as fail from '../services/failures.js';
@@ -32,6 +34,9 @@ import { convergeGoal } from '../services/converge.js';
 import * as principles from '../services/principles.js';
 import * as goalProjects from '../services/goal-project.js';
 import { resolveUiConfig } from '../web/config.js';
+import { prepareAudit, runAudit } from '../night-audit/run.js';
+import { auditDir, auditView } from '../night-audit/store.js';
+import { AUDIT_LABEL, auditAgentPaths, buildAuditPlist, installAuditAgent, uninstallAuditAgent } from '../night-audit/agent.js';
 import { agentStatus, buildPlist, agentEnv, defaultAgentPaths, installAgent, uninstallAgent } from '../web/agent.js';
 
 function db(opts: { migrate?: boolean } = {}): BrainDb {
@@ -87,7 +92,7 @@ goal.command('create <title>').option('-o, --objective <text>')
   .action((title, o) => run(() => {
     const d = db();
     if (o.project) projects.getProject(d, o.project); // an unknown project fails before a goal is created
-    const g = goals.createGoal(d, { title, objective: o.objective ?? title, riskLevel: o.risk, autonomyLevel: o.autonomy, complexity: o.complexity });
+    const g = goals.createGoal(d, { title, objective: o.objective ?? title, riskLevel: o.risk, autonomyLevel: o.autonomy, complexity: o.complexity, createdBy: agentFromEnv(process.env) });
     out({ ...g, project: goalProjects.linkGoalToCwd(d, g.id, { cwd: process.cwd(), project: o.project }) });
   }));
 goal.command('set-project <id> <project>').description('Set the goal\'s project ("none" clears it)')
@@ -223,6 +228,10 @@ learn.command('add <learning>').option('-s, --scope <scopeType>').option('--scop
 learn.command('search <query>')
   .action((query) => runAsync(async () => out(await hybridSearch(db(), embedder(), query, { types: ['learning'] }))));
 learn.command('useful <id>').action((id) => run(() => out(knowledge.markLearningUseful(db(), Number(id)))));
+learn.command('retire <id>').description('hide a learning from search and session context (nothing is deleted)')
+  .action((id) => run(() => out(knowledge.retireLearning(db(), Number(id)))));
+learn.command('restore <id>').description('undo a retire')
+  .action((id) => run(() => out(knowledge.restoreLearning(db(), Number(id)))));
 
 // ---- decision / observation / approval ----
 const dec = program.command('decision');
@@ -253,11 +262,19 @@ ctx.command('get').option('-g, --goal <goalId>').option('--current')
   .option('-b, --budget <n>', 'max items', '30')
   .action((o) => run(() => {
     // getContext returns { schemaPending: true, notice } instead of querying a stale schema.
-    out(context.getContext(db({ migrate: false }), { goalId: o.goal, budget: Number(o.budget) }));
+    out(context.getContext(db({ migrate: false }), { goalId: o.goal, budget: Number(o.budget), cwd: process.cwd() }));
   }));
 ctx.command('search <query>').option('-n, --limit <n>')
   .action((query, o) => runAsync(async () => out(await hybridSearch(db(), embedder(), query, {
     limit: o.limit ? Number(o.limit) : undefined,
+  }))));
+
+// ---- audit ----
+program.command('audit').description('report stale, near-duplicate, never-used and badly scoped memory (read-only)')
+  .option('--stale-days <n>', 'days since verified or created', String(STALE_DAYS))
+  .option('-n, --limit <n>', 'max items listed per section', '20')
+  .action((o) => run(() => out(auditMemory(db({ migrate: false }), {
+    model: embedder().model, staleDays: Number(o.staleDays), limit: Number(o.limit),
   }))));
 
 // ---- failures ----
@@ -323,7 +340,7 @@ const collect = (v: string, acc: string[] = []) => [...acc, v];
 program.enablePositionalOptions();
 const uiCmd = program.command('ui')
   .enablePositionalOptions()
-  .description('Start the Brain web UI on 127.0.0.1 and the LAN IP (launches Claude workers)')
+  .description('Start the Brain web UI on 127.0.0.1 and the LAN IP (launches Claude Code and Codex workers)')
   .option('--port <n>', 'port (default 4410, env BRAIN_UI_PORT)')
   .option('--host <ip>', 'extra address to listen on (the Mac\'s Tailscale IP), or "none" (default 100.92.71.97, env BRAIN_UI_HOST)')
   .option('--allow-ip <ip>', 'source IP allowed to connect; repeatable; replaces the default list (env BRAIN_UI_ALLOW_IPS)', collect)
@@ -332,10 +349,14 @@ const uiCmd = program.command('ui')
     const cfg = resolveUiConfig({ port: o.port, host: o.host, allowIp: o.allowIp });
     const d = db();
     let ui: Awaited<ReturnType<typeof startUiServer>> | null = null;
+    const defaultAgent = readDefaultAgent();
     const manager = new WorkerManager(d, {
       defaultCwd: path.join(os.homedir(), 'Projects'),
-      // Test hook: BRAIN_WORKER_COMMAND='["node","tests/fixtures/fake-claude.mjs"]' swaps the real claude binary.
+      defaultAgent,
+      // Test hooks: BRAIN_WORKER_COMMAND='["node","tests/fixtures/fake-claude.mjs"]' swaps the real claude binary,
+      // BRAIN_CODEX_COMMAND does the same for codex.
       command: process.env.BRAIN_WORKER_COMMAND ? JSON.parse(process.env.BRAIN_WORKER_COMMAND) : undefined,
+      codexCommand: process.env.BRAIN_CODEX_COMMAND ? JSON.parse(process.env.BRAIN_CODEX_COMMAND) : undefined,
       onEvent: (e) => {
         if (!ui) return;
         if (e.type === 'worker-event') ui.broadcast('worker-event', e);
@@ -344,7 +365,7 @@ const uiCmd = program.command('ui')
     });
     const feed = new ChangeFeed(d);
     const server = ui = await startUiServer({
-      db: d, workers: manager, feed, embedder, port: cfg.port, host: cfg.host, allowIps: cfg.allowIps,
+      db: d, workers: manager, defaultAgent, feed, embedder, port: cfg.port, host: cfg.host, allowIps: cfg.allowIps,
       webRoot: path.join(packageRoot(), 'web'), defaultCwd: path.join(os.homedir(), 'Projects'),
     });
     manager.recoverStale(); // only after the port is ours (a losing second instance exits above)
@@ -379,5 +400,41 @@ uiCmd.command('uninstall-agent').description('Stop and remove the launchd agent'
   .action(() => run(() => out(uninstallAgent(defaultAgentPaths(packageRoot())))));
 uiCmd.command('agent-status').description('launchd state of the brain ui agent')
   .action(() => run(() => out(agentStatus())));
+
+// ---- night audit ----
+const auditCmd = program.command('night-audit').description('Nightly audit of the Claude conversations: proposals for you to approve');
+auditCmd.command('run').description('Audit the conversations since the last good run (read only; writes one report)')
+  .option('--hours <n>', 'look back this many hours instead')
+  .option('--model <name>', 'Claude model', 'opus')
+  .option('--push', 'send the morning push (07:00, or at once when later)')
+  .option('--dry-run', 'print the exact text that would go to Claude, and stop')
+  .action((o) => runAsync(async () => {
+    const hours = o.hours === undefined ? undefined : Number(o.hours);
+    if (hours !== undefined && !(hours > 0)) throw new Error('--hours must be a number above 0');
+    const now = new Date();
+    const from = hours ? new Date(now.getTime() - hours * 3_600_000) : undefined;
+    const d = db({ migrate: false });
+    if (o.dryRun) { process.stdout.write((await prepareAudit(d, { now, from })).prompt); return; }
+    const ntfy = o.push ? loadNtfyConfig() : null;
+    const r = await runAudit(d, {
+      now, from, model: o.model, log: (m) => console.error(`[night audit] ${m}`),
+      push: ntfy ? { send: ntfySender(ntfy), uiUrl: ntfy.uiUrl } : undefined,
+      // Same kind of test hook as the workers have.
+      command: process.env.BRAIN_AUDIT_COMMAND ? JSON.parse(process.env.BRAIN_AUDIT_COMMAND) : undefined,
+    });
+    out({ id: r.id, status: r.status, error: r.error, from: r.from, to: r.to, costUsd: r.costUsd, stats: r.stats, findings: r.findings.map(f => f.title) });
+    if (r.status === 'failed') process.exitCode = 1;
+  }));
+auditCmd.command('list').description('Reports and your decisions')
+  .action(() => run(() => out(auditView(auditDir(db({ migrate: false }))))));
+auditCmd.command('install-agent').description('Run the audit each night at 01:00 (launchd; safe to repeat)')
+  .option('--dry-run', 'print the plist instead of installing it')
+  .action((o) => run(() => {
+    const paths = auditAgentPaths(packageRoot());
+    if (o.dryRun) { process.stdout.write(buildAuditPlist(paths, agentEnv())); return; }
+    out(installAuditAgent(paths));
+  }));
+auditCmd.command('uninstall-agent').description('Stop the nightly audit').action(() => run(() => out(uninstallAuditAgent(auditAgentPaths(packageRoot())))));
+auditCmd.command('agent-status').description('launchd state of the nightly audit').action(() => run(() => out(agentStatus(AUDIT_LABEL))));
 
 await program.parseAsync();

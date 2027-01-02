@@ -1,20 +1,94 @@
-# Central Brain
+<p align="center">
+  <img src="docs/media/icon.svg" width="112" alt="Central Brain icon">
+</p>
 
-Persistent, goal-oriented memory and work ledger for [Claude Code](https://claude.com/claude-code).
+<h1 align="center">Central Brain</h1>
 
-Claude sessions forget everything when they end. Central Brain gives them one durable memory that every session, in every project, reads and writes:
+<p align="center">
+  <strong>You set the goal. Your agent proves it is done.</strong><br>
+  One durable memory and work ledger for <a href="https://claude.com/claude-code">Claude Code</a>, Codex and any other MCP agent, in every project, on your own machine.
+</p>
 
-- **Goals, not tasks.** Each piece of work is a goal with a locked contract: objective, scope, constraints and success criteria.
-- **Evidence, not claims.** A goal completes only when each criterion has verified evidence and the converge report is clean.
-- **Memory that compounds.** Decisions, failures and their fixes, learnings and project knowledge are stored, searched and reused.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <a href="https://github.com/localhost-anon/central-brain/stargazers"><img src="https://img.shields.io/github/stars/localhost-anon/central-brain?style=flat&logo=github" alt="GitHub stars"></a>
+  <a href="https://github.com/localhost-anon/central-brain/network/members"><img src="https://img.shields.io/github/forks/localhost-anon/central-brain?style=flat&logo=github" alt="GitHub forks"></a>
+  <a href="https://github.com/localhost-anon/central-brain/commits/main"><img src="https://img.shields.io/github/last-commit/localhost-anon/central-brain?logo=github" alt="Last commit"></a>
+  <br>
+  <a href="https://github.com/localhost-anon/central-brain/actions/workflows/ci.yml"><img src="https://github.com/localhost-anon/central-brain/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/localhost-anon/central-brain/actions/workflows/github-code-scanning/codeql"><img src="https://github.com/localhost-anon/central-brain/actions/workflows/github-code-scanning/codeql/badge.svg" alt="CodeQL"></a>
+  <a href="#quickstart"><img src="https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white" alt="Node.js 20+"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs welcome"></a>
+</p>
 
-It is a local SQLite database (`~/.central-brain/brain.db`) with a CLI, an MCP server for Claude Code, and session hooks that inject context automatically. There are no external services: search is hybrid full-text plus local ONNX embeddings.
+<p align="center">
+  <a href="#screen-tour">Screen tour</a> ·
+  <a href="#evidence-by-default">Evidence</a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#connect-your-agents">Connect agents</a> ·
+  <a href="#how-a-goal-flows">Goal flow</a> ·
+  <a href="#command-reference">Commands</a> ·
+  <a href="#web-ui-and-phone-access">Web UI &amp; phone</a> ·
+  <a href="#night-audit">Night audit</a> ·
+  <a href="#data-and-safety">Data &amp; safety</a> ·
+  <a href="#development">Development</a> ·
+  <a href="ARCHITECTURE.md">Architecture</a>
+</p>
 
-The full design is in [ARCHITECTURE.md](ARCHITECTURE.md), and the agent operating rules are in [CLAUDE.md](CLAUDE.md).
+<p align="center">
+  <a href="docs/media/goals.png"><img src="docs/media/goals.png" width="800" alt="The goal map: each goal is a line with one point for each success criterion, grouped by state, beside two decisions that wait for the user"></a>
+</p>
+
+Agent sessions forget everything when they end. Central Brain remembers for them.
+A session in one project can find the decision, the fix or the lesson that another session recorded last month.
+Each piece of work is a goal with a locked contract, and it closes only with evidence.
+
+Central Brain is a local SQLite database (`~/.central-brain/brain.db`) with a CLI, an MCP server for any LLM agent,
+and session hooks that add context automatically. Search combines full text with local ONNX embeddings. Brain needs no hosted service.
+
+A web UI shows every goal and runs workers for them. The agent that creates a goal also runs it: Claude Code runs its own goals, and Codex runs its own.
+
+> **The database stays on your machine.** It never lives in the repo. Three optional features send data out:
+> workers use the model provider of their agent, the [night audit](#night-audit) sends redacted conversation text to Claude,
+> and phone pushes go to an ntfy server that you choose.
+
+## Evidence by default
+
+Brain adds its own checks between "I think it works" and "done":
+
+- 🎯 **Goals, not tasks.** Each goal has an objective, scope, constraints and success criteria.
+- 🔒 **A locked contract.** Brain refuses to lock a goal until every required criterion states one claim and says how to verify it.
+- 🧾 **Evidence, not claims.** A criterion passes only with real observed output. `partial` never counts.
+- 🔁 **Fixes that hold.** A failure resolves only when someone re-checks the original symptom.
+- 🧠 **Memory that compounds.** Brain stores decisions, failures, fixes, learnings and project knowledge, then finds them again by words or by meaning.
+- 🧹 **Memory upkeep.** `brain audit` lists stale, duplicate and unused entries. It changes nothing.
+- 🌙 **A night audit.** Once a night, Claude reads your Claude Code conversations and proposes at most 5 improvements. You approve or reject each one.
+
+[How a goal flows →](#how-a-goal-flows)
+
+## Screen tour
+
+**Goal page** · Answer the worker, and see the evidence for each criterion.
+
+[![A goal page: an approval card with Allow and Deny, the worker controls, the activity list, and four criteria, two of them with evidence](docs/media/goal.png)](docs/media/goal.png)
+
+**Night audit** · Approve a proposal to make a draft goal, or reject it.
+
+[![The night audit page with two proposals, each with Approve and Reject](docs/media/audit.png)](docs/media/audit.png)
+
+**Phone** · The same goals, as a board of tiles.
+
+| Board | Needs you | Chat with a worker |
+| --- | --- | --- |
+| [![Phone view: a tile for each goal with its criteria count and state, above the decision cards](docs/media/phone-goals.png)](docs/media/phone-goals.png) | [![Phone view of an approval card with Allow and Deny, and a question with a recommended answer](docs/media/phone-needs.png)](docs/media/phone-needs.png) | [![Phone view of a chat with a worker, which now waits for an approval](docs/media/phone-chat.png)](docs/media/phone-chat.png) |
+| See the state of each goal. | Approve an action or answer a question. | Send a message while the worker runs. |
+
+*Screenshots show the real web UI with a demo database and a scripted worker.
+Select any screenshot to open it full size.*
 
 ## Quickstart
 
-Requirements: Node.js 20+, Claude Code, and `jq` and `sqlite3` on `PATH` (used by the prompt hook).
+Requirements: Node.js 20+, an agent that supports MCP (Claude Code, Codex or another), and `jq` and `sqlite3` on `PATH` (used by the prompt hook). To run workers from the web UI, you need Claude Code, Codex or both. The night audit needs Claude Code. The background agents use launchd, so they need macOS.
 
 ```bash
 git clone https://github.com/localhost-anon/central-brain.git ~/Projects/central-brain
@@ -27,19 +101,92 @@ brain init          # creates ~/.central-brain/brain.db and applies migrations
 
 The hook scripts assume the repo lives at `~/Projects/central-brain`. If you clone it somewhere else, edit the paths in `hooks/` and `bin/brain-claude`.
 
-**Register the MCP server** so Claude Code can call the `brain_*` tools in every project:
+Next, [connect your agents](#connect-your-agents).
+
+Optionally, register your projects with `brain project scan ~/Projects`, and run `brain embed reindex` to enable semantic search. The first run downloads a small embedding model to `~/.central-brain/models`.
+
+The full design is in [ARCHITECTURE.md](ARCHITECTURE.md), and the agent operating rules are in [CLAUDE.md](CLAUDE.md).
+
+## Connect your agents
+
+Claude Code, Codex and any other LLM agent that supports MCP can share one Brain.
+All of them read and write the same `~/.central-brain/brain.db`.
+A fix that Claude Code records today is there when Codex searches for the same error tomorrow.
+
+There are three parts. Only the first is required:
+
+| Part | What it gives the agent | Works with |
+|---|---|---|
+| **MCP server** | The `brain_*` tools to search and record | Any client that can start a local (stdio) MCP server |
+| **Hooks** | Brain context and reminders, without a tool call | Claude Code (all four events), Codex (two events) |
+| **Instructions** | The rule to search Brain first and record results | Any agent that reads an instruction file |
+
+### Register the MCP server
+
+The server runs on your machine over stdio. It needs no port, account or API key. Each client starts its own copy.
+
+**Claude Code**, for every project:
 
 ```bash
 claude mcp add --scope user central-brain -- node ~/Projects/central-brain/dist/mcp/server.js
 ```
 
-**Wire the hooks** in `~/.claude/settings.json`:
+**Codex**:
 
-| Event | Script | What it does |
-|---|---|---|
-| `SessionStart` | `hooks/session-start.sh` | Injects `brain context get` (active goal, decisions, knowledge, stale goals) |
-| `UserPromptSubmit` | `hooks/user-prompt.sh` | Reminds the session to consult Brain first and names the active goal |
-| `Stop`, `PreCompact` | `hooks/stop.sh` | Reminds the session to persist decisions, learnings and verification |
+```bash
+codex mcp add central-brain -- node ~/Projects/central-brain/dist/mcp/server.js
+```
+
+This command adds the server to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.central-brain]
+command = "node"
+args = ["/absolute/path/to/central-brain/dist/mcp/server.js"]
+```
+
+**Other MCP clients**: many use this JSON shape. Check your client's documentation for the file location, and use an absolute path:
+
+```json
+{
+  "mcpServers": {
+    "central-brain": {
+      "command": "node",
+      "args": ["/absolute/path/to/central-brain/dist/mcp/server.js"]
+    }
+  }
+}
+```
+
+To use a different database, set the `BRAIN_DB` environment variable for the server and the hooks. Restart the agent after you register the server or rebuild Brain.
+
+### What the tools do
+
+The server has 54 tools. These are the main ones:
+
+| To do this | Use these tools |
+|---|---|
+| Find what Brain knows | `brain_context_search`, `brain_context_get`, `brain_knowledge_search`, `brain_learning_search`, `brain_failure_search` |
+| Save what you learned | `brain_knowledge_add`, `brain_learning_add`, `brain_decision_add`, `brain_observation_add` |
+| Record an error and its fix | `brain_failure_record`, `brain_failure_solution_add` |
+| Run a goal | `brain_goal_create`, `brain_goal_intake`, `brain_goal_lock`, `brain_goal_start`, `brain_goal_converge`, `brain_goal_complete` |
+| Plan and prove the work | `brain_requirement_add`, `brain_work_create`, `brain_work_update`, `brain_verification_record` |
+| Know your projects | `brain_project_list`, `brain_project_scan`, `brain_goal_link_project` |
+| Keep memory clean | `brain_audit`, `brain_knowledge_supersede`, `brain_knowledge_invalidate`, `brain_learning_retire` |
+
+`brain_goal_create` and `brain_context_get` use the folder where the server started to find the current project.
+
+### Wire the hooks
+
+| Event | Script | What it prints | Claude Code | Codex |
+|---|---|---|:---:|:---:|
+| `SessionStart` | `hooks/session-start.sh` | JSON text: the active goal, decisions, knowledge and learnings (current project first), stale goals | ✓ | ✓ |
+| `UserPromptSubmit` | `hooks/user-prompt.sh` | Hook JSON: a reminder to search Brain first, and the active goal | ✓ | ✓ |
+| `Stop`, `PreCompact` | `hooks/stop.sh` | Plain text: a reminder to save decisions, learnings and verification | ✓ | – |
+
+If the Brain database is missing, the hooks do not block the session.
+
+**Claude Code**: add the hooks to `~/.claude/settings.json`:
 
 ```json
 {
@@ -52,7 +199,43 @@ claude mcp add --scope user central-brain -- node ~/Projects/central-brain/dist/
 }
 ```
 
-Optionally, register your projects with `brain project scan ~/Projects`, and run `brain embed reindex` to enable semantic search. The first run downloads a small embedding model to `~/.central-brain/models`.
+**Codex**: add the first two hooks to `~/.codex/hooks.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart":     [{ "hooks": [{ "type": "command", "command": "echo 'Central Brain context:'; /absolute/path/to/central-brain/hooks/session-start.sh" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "/absolute/path/to/central-brain/hooks/user-prompt.sh" }] }]
+  }
+}
+```
+
+Keep the `echo` in the first command. Without it, the output starts with `{`, and Codex rejects it as invalid hook JSON.
+Codex also cuts the middle out of long hook output, so the agent must use `brain_context_search` for the details.
+
+Then run `/hooks` in Codex and trust both hooks. Codex skips new or changed hooks until you do.
+Do not add `stop.sh` to Codex: its `Stop` event accepts only JSON, and its `PreCompact` event ignores plain text ([Codex hooks documentation](https://learn.chatgpt.com/docs/hooks)).
+
+If a hooks file already has entries, merge these into it. Do not replace the file.
+
+### Tell the agent to use it
+
+Tools help only when the agent calls them. Put this in the instruction file that your agent reads in every project, such as `~/.claude/CLAUDE.md` for Claude Code or `~/.codex/AGENTS.md` for Codex:
+
+```markdown
+Central Brain is the shared memory for all projects.
+- Before you act, run `brain_context_search` with the key terms of the request.
+- Before you fix an error, run `brain_failure_search`.
+- Before you change anything, create a goal with `brain_goal_create` and run `brain_goal_intake`.
+- When you finish, record decisions, fixes and learnings. Never store secrets.
+```
+
+The full operating rules are in [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md). For an agent without hooks, this file is the only reminder.
+
+### Check the connection
+
+Ask the agent: "Search Central Brain for recent decisions." It must call `brain_context_search`.
+An agent without MCP can use the same Brain from a shell: `brain context search "<words>"`.
 
 ## How a goal flows
 
@@ -82,13 +265,32 @@ create → intake → lock → plan (work units) → start → work → verify �
    Fix them until it reports **converged**.
 7. **Complete.** `brain goal complete <id>` refuses while CRITICAL or HIGH findings remain. `--force` needs `--reason`; the reason is recorded as a decision and the goal is permanently marked as force-completed. A goal that was never locked cannot complete without force.
 
-**Failures** resolve only with a solution that has `--verdict verified` and a `--reproduction` note saying how the original symptom was re-checked. Passing tests alone count as `partial`.
+### Failures
 
-**Principles** are durable rules stored as knowledge with category `principle`, scoped either GLOBAL or to a project (for example "sandbox first"). Link a goal to its project with `brain goal link-project`. Then acknowledge each principle with `brain principle ack`, either as `honoured` or as an `exception` with a reason; an exception is recorded as a decision.
+Failures resolve only with a solution that has `--verdict verified` and a `--reproduction` note saying how the original symptom was re-checked. Passing tests alone count as `partial`.
 
-**Rules versions.** Goals locked before these rules shipped stay on `rules_version 0` and keep the original, simpler completion check. Every goal locked afterwards gets `rules_version 1`.
+### Principles
 
-**Staleness.** Open goals with no activity for `BRAIN_STALE_DAYS` (default 7) are skipped by `brain goal current` and listed at session start. Close them with `goal complete`, or retire them with `brain goal cancel <id> <reason>`.
+Principles are durable rules stored as knowledge with category `principle`, scoped either GLOBAL or to a project (for example "sandbox first"). Link a goal to its project with `brain goal link-project`. Then acknowledge each principle with `brain principle ack`, either as `honoured` or as an `exception` with a reason; an exception is recorded as a decision.
+
+### Rules versions
+
+Goals locked before these rules shipped stay on `rules_version 0` and keep the original, simpler completion check. Every goal locked afterwards gets `rules_version 1`.
+
+### Memory upkeep
+
+| What | How it works |
+| --- | --- |
+| Order | Session context shows entries of the current goal first, then the project of the current folder, then global ones. Learnings rank by times used, then newest. |
+| `brain audit` | Lists entries that need attention and suggests a command for each. It is read-only. The default stale limit is 60 days. |
+| Near-duplicates | The audit compares embeddings. Run `brain embed reindex` first, so that older entries have one. |
+| `brain learning retire` | Hides a learning from search and session context. `brain learning restore` undoes it. |
+
+Approve each entry before you retire or invalidate it.
+
+### Stale goals
+
+Open goals with no activity for `BRAIN_STALE_DAYS` (default 7) are skipped by `brain goal current` and listed at session start. Close them with `goal complete`, or retire them with `brain goal cancel <id> <reason>`.
 
 ## Command reference
 
@@ -97,7 +299,7 @@ create → intake → lock → plan (work units) → start → work → verify �
 | Group | Commands |
 |---|---|
 | Setup | `init`, `migrate` (snapshot, then apply pending migrations), `backup` (to `~/.central-brain/backups/`) |
-| `goal` | `create`, `list`, `show`, `current`, `intake`, `set --risk/--autonomy`, `lock [--force --reason]`, `start`, `block`, `converge`, `complete [--force --reason]`, `cancel`, `resume`, `link-project` |
+| `goal` | `create`, `list`, `show`, `current`, `intake`, `set --risk/--autonomy`, `lock [--force --reason]`, `start`, `block`, `converge`, `complete [--force --reason]`, `cancel`, `resume`, `link-project`, `set-project <id> <project\|none>` |
 | `goal requirement` | `add <goalId> <text> --type <type> [--verify <method>] [--coverage <category>]`, `status` |
 | `goal question` | `add [--detail] [--recommended <answer>]`, `answer [--as <type> --verify --coverage]`, `dismiss`, `list [--open]` |
 | `principle` | `ack <goalId> <knowledgeId> honoured\|exception <note>` |
@@ -108,51 +310,88 @@ create → intake → lock → plan (work units) → start → work → verify �
 | `observe` | `observe <text> [-g <goalId>]` |
 | `approval` | `add`, `resolve` (gates for irreversible actions) |
 | `knowledge` | `add`, `search`, `verify`, `invalidate`, `supersede` |
-| `learning` | `add`, `search`, `useful` |
-| `project` / `repo` | `project add\|list\|show\|scan`, `repo add\|list` |
+| `learning` | `add`, `search`, `useful`, `retire` (hide from search and session context), `restore` |
+| `audit` | `audit [--stale-days 60] [--limit 20]`: read-only report of stale, near-duplicate, never-used and badly scoped memory |
+| `night-audit` | `run [--hours <n>] [--model <name>] [--push] [--dry-run]`, `list`, `install-agent [--dry-run]`, `uninstall-agent`, `agent-status` |
+| `project` / `repo` | `project add\|list\|show\|scan\|infer-goals`, `repo add\|list` |
 | `context` | `get [--current] [--budget N]`, `search <query>` |
 | `embed` | `reindex` (local ONNX embeddings; all searches are hybrid FTS + vector) |
 | `import` | `claude-mem` (one-time, idempotent) |
 | `model` | `recommend` (model tier for a goal); `bin/brain-claude` launches Claude Code with it |
 | `ui` | `ui [--host --port --allow-ip]`, `ui install-agent [--dry-run]`, `ui uninstall-agent`, `ui agent-status` |
 
-The MCP server exposes the same operations as `brain_*` tools. Examples include `brain_goal_intake`, `brain_goal_converge`, `brain_principle_ack` and `brain_failure_solution_add`. Their descriptions carry the rules above, so sessions learn them from the tool list.
+The MCP server exposes the same operations as `brain_*` tools. Examples include `brain_goal_intake`, `brain_goal_converge`, `brain_principle_ack`, `brain_audit` and `brain_failure_solution_add`. Their descriptions carry the rules above, so sessions learn them from the tool list.
 
 ## Web UI and phone access
 
-`brain ui` starts a web UI. It lists goals, shows each goal's contract and live timeline, lets you answer worker questions and approve actions, and launches a headless Claude worker per goal.
+`brain ui` starts a web UI with these pages:
 
-**Projects.** The sidebar groups goals by project. On a phone, the ☰ button opens it as a drawer. A goal's project is set in these ways:
+| Page | What you do there |
+|---|---|
+| **Goals** | See every goal by state: Needs you, Running, Stuck, No worker, Done, Failed or Cancelled. A wide screen shows a map, where each goal is a line with one point for each success criterion. A phone shows a board of tiles with the criteria count. |
+| **Needs you** | Allow or deny a worker's request, with a note if you want. Accept the recommended answer to a question, or write your own. |
+| **Goal** | Read the contract, the evidence for each criterion and the activity. Start or stop the worker, and [chat with it](#chat-with-a-worker). |
+| **Night audit** | Approve or reject the proposals of the [night audit](#night-audit). |
+| **New goal** | Create a goal, and choose its project and its worker. |
+
+### Which agent runs a goal
+
+The agent that created the goal runs it. Claude Code runs the goals that Claude Code created, and Codex runs the goals that Codex created.
+
+- **Unknown creator.** A goal that you make in the web UI uses `defaultAgent` in `~/.central-brain/config.json`: `"claude"` (the default) or `"codex"`. Older goals with no recorded creator use it too. Restart the UI after you change it.
+- **Your choice wins.** Choose another agent in the new goal form or on the goal page. On the goal page, stop the worker first. The new agent starts a new session and continues from the goal state in Brain.
+- **You start the work.** No worker starts when an agent creates a goal. Start it on the goal page, or with "Start a worker now" in the new goal form.
+
+**Codex workers** need the `codex` command, a Codex login, and the [`central-brain` MCP server](#register-the-mcp-server) in `~/.codex/config.toml`. They use the model from your Codex config.
+
+- A Codex worker writes freely in the project folder and the temporary folders. Network access and changes outside them become approval cards.
+- Brain tools run without a card. Tools of other MCP servers show a card when Codex asks for approval.
+- When a worker starts, Codex marks the project folder as trusted in `~/.codex/config.toml`.
+
+### Projects
+
+The sidebar groups goals by project. On a phone, select "Find goals" to open it. A goal's project is set in these ways:
 
 - A goal that you create through MCP or `brain goal create` links to the registered project that contains the current folder. `--project <name>` overrides it.
 - You can change the project with the picker on the goal page, or with `brain goal set-project <id> <project|none>`.
-- `brain project infer-goals [--dry-run]` links existing goals once. It uses paths in the contract, project-scoped records, the worker's folder, or a project name in the title. It never changes an existing link, and it leaves unclear goals in "Unassigned".
+- `brain project infer-goals [--dry-run]` links existing goals once. It uses paths in the contract, project-scoped records, the worker's folder, or a project name in the title. It never changes an existing link, and it leaves unclear goals in "No project".
 
-The UI listens on `127.0.0.1:4410`. It also listens on the Mac's **Tailscale IP**, `100.92.71.97` by default, while that address exists on a local interface (Tailscale is up). It never listens on `0.0.0.0`.
+### Addresses
 
-**Reach it from a phone.** Turn Tailscale on in the phone and open `http://100.92.71.97:4410`. Use the IP: the Host check accepts IP addresses only, not the MagicDNS name. The phone connects to the Mac directly over the tailnet, with no subnet router in the path, so it works on any network.
+The UI listens on `127.0.0.1:4410`. It can also listen on your Mac's **Tailscale IP**, while that address exists on a local interface (Tailscale is up). It never listens on `0.0.0.0`.
 
-**Source-IP allowlist.** Only these addresses can connect:
+> **Set your own addresses.** The built-in defaults for the Tailscale IP and the allowlist belong to the author's devices.
+> Pass your own with `--host` and `--allow-ip`, or use `--host none` for localhost only.
 
-| Address | Device |
-|---|---|
-| `127.0.0.1` | localhost |
-| `100.92.71.97` | the Mac itself |
-| `100.80.228.70` | the phone (`pankajs-s25-ultra`) |
+### Reach it from a phone
 
-Every other address gets `403`, and `~/.central-brain/logs/ui.log` records it as `refused <ip> …`. To add another device, pass its tailnet IP (`tailscale status`) with `--allow-ip`. `--allow-ip` replaces the default list, so repeat it for every device you want to keep.
+Turn Tailscale on in the phone. Find both addresses with `tailscale status`, then start the UI:
+
+```bash
+brain ui --host <mac-tailnet-ip> --allow-ip <mac-tailnet-ip> --allow-ip <phone-tailnet-ip>
+```
+
+Open `http://<mac-tailnet-ip>:4410` on the phone. Use the IP: the Host check accepts IP addresses only, not the MagicDNS name. The phone connects to the Mac directly over the tailnet, with no subnet router in the path, so it works on any network.
+
+### Source-IP allowlist
+
+Only `127.0.0.1` and the addresses on the allowlist can connect. Every other address gets `403`, and `~/.central-brain/logs/ui.log` records it as `refused <ip> …`. `--allow-ip` replaces the default list, so repeat it for every device you want to keep.
 
 Configure it with `--host <ip|none>`, `--port <n>` and `--allow-ip <ip>` (repeatable), or with the env vars `BRAIN_UI_HOST`, `BRAIN_UI_PORT` and `BRAIN_UI_ALLOW_IPS`.
 
-> **No login.** Anything that can connect from an allowed address can launch auto-mode Claude workers on the Mac. The allowlist is the only gate. A Tailscale ACL that lets only the phone reach `100.92.71.97:4410` adds a second gate.
+> **No login.** Anything that can connect from an allowed address can launch Claude Code and Codex workers on the Mac. The allowlist is the only gate. A Tailscale ACL that lets only the phone reach `<mac-tailnet-ip>:4410` adds a second gate.
 
-**Keep it running.** `brain ui install-agent` installs a launchd agent that starts `brain ui` at login and restarts it if it stops. The agent runs under `caffeinate -s`, so the Mac does not sleep while on AC power. Check it with `brain ui agent-status`, and remove it with `brain ui uninstall-agent`.
+### Keep it running
+
+`brain ui install-agent` installs a launchd agent that starts `brain ui` at login and restarts it if it stops. The agent runs under `caffeinate -s`, so the Mac does not sleep while on AC power. Check it with `brain ui agent-status`, and remove it with `brain ui uninstall-agent`.
 
 Install the agent from the checkout you run day to day, because the plist stores absolute paths to `node` and `dist/`. Run `install-agent` again after you upgrade Node or change any flag.
 
 A MacBook still sleeps when you close the lid. To keep it awake with the lid closed, run `sudo pmset -a disablesleep 1` yourself, and use `sudo pmset -a disablesleep 0` to undo it. Brain never runs sudo.
 
-**Phone pushes (ntfy).** `brain ui` sends a push to a self-hosted [ntfy](https://ntfy.sh) server when:
+### Phone pushes (ntfy)
+
+`brain ui` sends a push to a self-hosted [ntfy](https://ntfy.sh) server when:
 
 | Event | Priority |
 |---|---|
@@ -166,12 +405,16 @@ A push shows the project, the goal title and the reason. It never shows question
 The notifier reads `~/.central-brain/ntfy.json` (keep it mode 600; it holds the token):
 
 ```json
-{ "url": "http://100.95.99.70:2586", "topic": "brain", "token": "tk_…", "uiUrl": "http://100.92.71.97:4410" }
+{ "url": "http://<ntfy-server>:2586", "topic": "brain", "token": "tk_…", "uiUrl": "http://<mac-tailnet-ip>:4410" }
 ```
 
 Without the file, the notifier is off and `ui.log` says `notifier off`. If ntfy is unreachable, the UI keeps running and logs `push failed`. There are no retries. Restart the agent after you change the file (`brain ui install-agent`).
 
-**Chat with a worker.** Each goal page has a message box under the thread. Type a message and tap Send (Cmd/Ctrl+Enter on a keyboard). Messages are 1 to 4000 characters.
+On the phone, install the ntfy app, add the server URL, log in, and subscribe to the topic. If the server is on your tailnet only, pushes arrive while Tailscale is on.
+
+### Chat with a worker
+
+Each goal page has a message box under the thread. Type a message and tap Send (Cmd/Ctrl+Enter on a keyboard). Messages are 1 to 4000 characters.
 
 | Worker state | What happens to your message |
 |---|---|
@@ -180,18 +423,38 @@ Without the file, the notifier is off and `ui.log` says `notifier off`. If ntfy 
 | Stopped, finished or failed | Brain resumes the last worker session with your message as the first input. |
 | Never started | Brain starts a worker with the goal brief plus your message. |
 
-The thread shows your messages as "You", the worker's full text replies, and tool calls as one-line events. It covers every run of the goal. A message sends no push.
+The thread shows your messages as "You", the full text replies as "Worker", and tool calls as one-line events. It covers every run of the goal. A message sends no push.
 
 Your messages and worker replies render basic markdown: bold, italic, inline code, code blocks, bullet and numbered lists, links, and headings (as bold lines). Pipe tables stay as monospace text. Only `http`, `https` and `mailto` links are clickable, and they open in a new tab. All message text is HTML-escaped first, so a message cannot inject markup. Brain stores the original text unchanged. When a message cannot reach the worker (the process is gone, or it is still shutting down), the UI shows the error and Brain stores nothing.
 
-On the phone, install the ntfy app, add the server URL, log in, and subscribe to the topic. The server in this setup is on the tailnet only, so pushes arrive while Tailscale is on.
+## Night audit
+
+The night audit looks for work that you repeat and errors that come back. It reads your Claude Code conversations in `~/.claude/projects`, not your Codex conversations.
+
+1. At 01:00, launchd starts the audit. If the Mac sleeps then, the audit runs when it wakes.
+2. The audit collects the conversations since the last good run: 24 hours for the first run, and 7 days at most.
+3. It redacts secrets, then sends the text to one headless Claude call that has no tools, MCP servers or hooks.
+4. It saves one report with at most 5 proposals in `~/.central-brain/night-audit/`. Each proposal names the conversations that support it.
+5. You decide on the Night audit page. **Approve** makes a draft goal, and no work starts until you start it. **Reject** hides the proposal.
+
+The audit itself changes no code, goals or memory. Redaction uses patterns, so it can miss an unusual secret. Before the first run, read the exact text that would go to Claude:
+
+```bash
+brain night-audit run --dry-run     # print the text and stop; nothing is sent
+brain night-audit run               # run it once now
+brain night-audit install-agent     # run it each night at 01:00
+```
+
+The scheduled run also sends one [phone push](#phone-pushes-ntfy) with the result, if you set up ntfy. ntfy holds it until 07:00. For a manual run, add `--push`.
+
+`brain night-audit` and `brain audit` are different. The night audit reads conversations and proposes work. [`brain audit`](#memory-upkeep) checks the entries in Brain's memory, and it sends nothing out.
 
 ## Data and safety
 
 - **Location.** The database is at `~/.central-brain/brain.db`. Override it with `BRAIN_DB`. The database never lives in the repo.
 - **No secrets.** Do not store secrets in Brain. Reference environment variable or credential names instead.
-- **No auto-migration.** Sessions never migrate the live database. After pulling schema changes, run `brain migrate`, which snapshots first. Until then, `context get` returns a "schema update pending" notice.
-- **Check migrations on a copy.** `npx tsx scripts/check-migration-on-copy.ts` migrates a copy of your database and confirms all goals are unchanged.
+- **Migrations.** The session hooks and the MCP server never migrate an existing database. After you pull schema changes, run `npm run build` and `brain migrate`, which takes a snapshot first. Until then, `context get` and `audit` return a "schema update pending" notice. Most other `brain` commands also apply pending migrations, after the same snapshot. To test a new migration, set `BRAIN_DB` to a copy.
+- **Check migrations on a copy.** `npx tsx scripts/check-migration-on-copy.ts` migrates a copy of your database and confirms that all goals and learnings are unchanged.
 
 ## Development
 
@@ -206,12 +469,17 @@ The code is organised as follows:
 
 - `src/services/`: one module per concern.
 - `src/services/contract-rules.ts`: every gate rule, as pure functions.
+- `src/workers/`: the Claude Code and Codex workers.
+- `src/night-audit/`: the night audit.
+- `web/`: the web UI, with no framework and no build step.
 - `src/cli/` and `src/mcp/`: thin wrappers over the services.
 - `drizzle/`: migrations. They must be additive.
 
 ## Contributing
 
-`main` is protected. All changes, including the owner's, go through a pull request, and every PR needs the code owner's approval before it merges. Open a branch, keep `npm test` and `npx tsc --noEmit` green, and describe the outcome in the PR.
+`main` is protected. All changes, including the owner's, go through a pull request, and every PR needs the code owner's approval before it merges. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Open a branch, keep `npm test` and `npx tsc --noEmit` green, and describe the outcome in the PR.
+
+Report security problems as [SECURITY.md](SECURITY.md) describes, not in a public issue.
 
 ## License
 

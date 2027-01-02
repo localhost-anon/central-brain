@@ -25,7 +25,7 @@ export function loadNtfyConfig(file = NTFY_CONFIG_PATH): NtfyConfig | null {
   return { url: raw.url!.replace(/\/+$/, ''), topic: raw.topic!, token: raw.token!, uiUrl: raw.uiUrl!.replace(/\/+$/, '') };
 }
 
-export interface Push { title: string; message: string; priority: 3 | 4; tags: string[]; click: string }
+export interface Push { title: string; message: string; priority: 3 | 4; tags: string[]; click: string; /** Unix time (s) at which ntfy delivers it. */ delay?: string }
 export type Sender = (push: Push) => Promise<void>;
 
 /** Posts a push as JSON (JSON keeps non-ASCII goal titles intact; HTTP headers would not). */

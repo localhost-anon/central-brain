@@ -4,12 +4,14 @@ import { z, type ZodRawShape } from 'zod';
 import {
   openDb, migrateDb, appliedMigrations, pendingMigrations, SCHEMA_NOTICE, type BrainDb,
 } from '../db/connection.js';
+import { agentFromClientName } from '../services/agents.js';
 import * as goals from '../services/goals.js';
 import * as work from '../services/work.js';
 import * as projects from '../services/projects.js';
 import * as knowledge from '../services/knowledge.js';
 import * as decisions from '../services/decisions.js';
 import * as context from '../services/context.js';
+import { auditMemory } from '../services/audit.js';
 import { recommendModel } from '../services/model.js';
 import type { SearchType } from '../services/search.js';
 import { scanProjects } from '../services/scanner.js';
@@ -54,8 +56,8 @@ export function buildServer(db: BrainDb): McpServer {
   }, (a) => {
     const { project, ...input } = a;
     if (project) projects.getProject(db, project); // an unknown project fails before a goal is created
-    const g = goals.createGoal(db, input);
-    // The MCP server runs in the Claude session's working folder (stdio, one per session).
+    const g = goals.createGoal(db, { ...input, createdBy: agentFromClientName(server.server.getClientVersion()?.name) });
+    // The MCP server runs in the agent session's working folder (stdio, one per session).
     return { ...g, project: goalProjects.linkGoalToCwd(db, g.id, { cwd: process.cwd(), project }) };
   });
   tool('brain_goal_get', 'Get a goal with its requirements', { id: z.string() },
@@ -147,6 +149,8 @@ export function buildServer(db: BrainDb): McpServer {
   }, (a) => hybridSearch(db, embedder(), a.query, { types: ['learning' as SearchType], limit: a.limit }));
   tool('brain_learning_useful', 'Record that a learning was useful', { id: z.number() },
     (a) => knowledge.markLearningUseful(db, a.id));
+  tool('brain_learning_retire', 'Hide a learning from search and session context; the row stays and `brain learning restore` undoes it. Call only after the user approved retiring this entry', { id: z.number() },
+    (a) => knowledge.retireLearning(db, a.id));
 
   // decisions / observations
   tool('brain_decision_add', 'Record a decision with reasoning', {
@@ -163,7 +167,10 @@ export function buildServer(db: BrainDb): McpServer {
   // context
   tool('brain_context_get', 'Budgeted context for a goal (or the current goal)', {
     goalId: z.string().optional(), budget: z.number().optional(),
-  }, (a) => context.getContext(db, a));
+  }, (a) => context.getContext(db, { ...a, cwd: process.cwd() }));
+  tool('brain_audit', 'Read-only memory audit: stale, near-duplicate, never-used and inconsistently scoped entries, each with a suggested action. Run only when the user asks', {
+    staleDays: z.number().optional(), limit: z.number().optional(),
+  }, (a) => auditMemory(db, { ...a, model: embedder().model }));
   tool('brain_context_search', 'Hybrid (FTS + semantic) search across knowledge, learnings, decisions, failures, goals, observations', {
     query: z.string(), limit: z.number().optional(),
   }, (a) => hybridSearch(db, embedder(), a.query, { limit: a.limit }));

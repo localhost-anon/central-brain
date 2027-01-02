@@ -32,7 +32,7 @@ describe('migrateDb applies journal entries drizzle skipped', () => {
   it('a DB at 0005 without 0006 gets 0006, and a rerun is a no-op', () => {
     const db = openDb(dbWithout0006());
     expect(tables(db)).not.toContain('worker_runs');
-    expect(pendingMigrations(db)).toBe(1);
+    expect(pendingMigrations(db)).toBe(3); // 0006, 0007 and 0008
     const backups = path.join(path.dirname(db.$client.name), 'backups');
     migrateDb(db);
     expect(fs.readdirSync(backups).length).toBe(1); // snapshot taken before the gap was applied

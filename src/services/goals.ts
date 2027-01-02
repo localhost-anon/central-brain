@@ -2,6 +2,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { BrainDb } from '../db/connection.js';
 import { goals, goalRequirements, goalQuestions, observations, workUnits, workUnitRequirements } from '../db/schema.js';
 import { nextGoalId } from '../ids.js';
+import type { Agent } from './agents.js';
 import { addDecision } from './decisions.js';
 import { convergeGoal } from './converge.js';
 import { isStale } from './activity.js';
@@ -35,7 +36,7 @@ const now = () => new Date().toISOString();
 
 export function createGoal(
   db: BrainDb,
-  input: { title: string; objective: string; autonomyLevel?: string; riskLevel?: string; complexity?: string },
+  input: { title: string; objective: string; autonomyLevel?: string; riskLevel?: string; complexity?: string; createdBy?: Agent; workerAgent?: Agent },
 ): Goal {
   const riskLevel = input.riskLevel !== undefined ? normaliseRiskLevel(input.riskLevel) : null;
   const id = nextGoalId(db);
@@ -44,6 +45,7 @@ export function createGoal(
     id, title: input.title, objective: input.objective,
     autonomyLevel: input.autonomyLevel ?? 'full', riskLevel,
     complexity: input.complexity ?? null,
+    createdBy: input.createdBy ?? null, workerAgent: input.workerAgent ?? null,
     status: 'DRAFT', createdAt: ts, updatedAt: ts,
   }).run();
   return getGoal(db, id);
@@ -53,6 +55,13 @@ export function getGoal(db: BrainDb, id: string): Goal {
   const g = db.select().from(goals).where(eq(goals.id, id)).get();
   if (!g) throw new Error(`Goal not found: ${id}`);
   return g;
+}
+
+/** Records the user's choice of worker agent. Does not touch updatedAt: it is not progress on the goal. */
+export function setWorkerAgent(db: BrainDb, id: string, agent: Agent): Goal {
+  getGoal(db, id);
+  db.update(goals).set({ workerAgent: agent }).where(eq(goals.id, id)).run();
+  return getGoal(db, id);
 }
 
 export function listGoals(db: BrainDb, opts: { status?: string } = {}): Goal[] {

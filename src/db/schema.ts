@@ -18,6 +18,10 @@ export const goals = sqliteTable('goals', {
   rulesVersion: integer('rules_version').notNull().default(0),
   completionMode: text('completion_mode'),
   convergeSnapshot: text('converge_snapshot'),
+  /** Agent that created the goal ('claude' | 'codex'); null when unknown. */
+  createdBy: text('created_by'),
+  /** The user's choice of worker agent; null follows createdBy. */
+  workerAgent: text('worker_agent'),
 });
 
 export const goalRequirements = sqliteTable('goal_requirements', {
@@ -163,6 +167,7 @@ export const learnings = sqliteTable('learnings', {
   learning: text('learning').notNull(),
   usefulnessScore: real('usefulness_score').notNull().default(1),
   timesUsed: integer('times_used').notNull().default(0),
+  status: text('status').notNull().default('active'),
   createdAt: text('created_at').notNull(),
   lastUsedAt: text('last_used_at'),
 });
@@ -275,6 +280,7 @@ export const workerRuns = sqliteTable('worker_runs', {
   sessionId: text('session_id'),
   status: text('status').notNull().default('queued'),
   cwd: text('cwd').notNull(),
+  agent: text('agent').notNull().default('claude'),
   pid: integer('pid'),
   exitReason: text('exit_reason'),
   createdAt: text('created_at').notNull(),

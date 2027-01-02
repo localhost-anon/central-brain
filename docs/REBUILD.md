@@ -25,7 +25,7 @@ Generated on 2026-12-10 from `main` at commit `f3afee5`.
 13. [CLI (`brain`)](#13-cli-brain)
 14. [MCP server (`brain_*` tools)](#14-mcp-server-brain_-tools)
 15. [Web UI server and API](#15-web-ui-server-and-api)
-16. [Headless Claude workers](#16-headless-claude-workers)
+16. [Headless workers](#16-headless-workers)
 17. [Phone notifications (ntfy)](#17-phone-notifications-ntfy)
 18. [launchd agent](#18-launchd-agent)
 19. [Front end (`web/`)](#19-front-end-web)
@@ -57,7 +57,7 @@ Delivery surfaces:
 | CLI `brain` | the user, hooks, scripts | Every command prints JSON. |
 | MCP server (stdio) | Claude Code sessions | Exposes the same operations as `brain_*` tools. |
 | Hooks | Claude Code | Inject context at session start and a "Brain first" reminder on each prompt. |
-| Web UI `brain ui` | the user (desktop + phone over Tailscale) | Goal list, contract, timeline, answers, approvals, headless Claude workers. |
+| Web UI `brain ui` | the user (desktop + phone over Tailscale) | Goal list, contract, timeline, answers, approvals, headless workers (Claude Code or Codex). |
 
 Design constraints:
 
@@ -134,14 +134,14 @@ bin/brain-claude             # launches claude with the Brain-recommended model
 hooks/session-start.sh       # SessionStart
 hooks/user-prompt.sh         # UserPromptSubmit
 hooks/stop.sh                # Stop + PreCompact
-drizzle/0000..0006_*.sql     # migrations (+ drizzle/meta/_journal.json, snapshots)
+drizzle/0000..0008_*.sql     # migrations (+ drizzle/meta/_journal.json, snapshots)
 scripts/check-migration-on-copy.ts
 src/ids.ts
 src/db/{schema,connection,backup}.ts
 src/services/*.ts            # one module per concern (see §10)
 src/cli/index.ts             # commander CLI
 src/mcp/server.ts            # MCP stdio server
-src/workers/{manager,protocol}.ts
+src/workers/{manager,agent,protocol,codex}.ts
 src/web/{server,api,config,change-feed,notifier,agent}.ts
 web/{index.html,app.js,markdown.js,styles.css}   # static front end, no build step
 tests/*.test.ts
@@ -186,7 +186,7 @@ Build in this order. Each step is testable before the next.
 - `migrateDb(db)`:
   1. If `applied > 0` and `pending > 0` and not `:memory:` → `backupDb(db, snapshotDir(db))` first.
   2. Run drizzle `migrate(db, { migrationsFolder })`.
-  3. **Gap fix:** drizzle skips any migration whose journal `when` is older than the newest applied row. A branch migration merged with an older timestamp would never apply. After `migrate`, compute the still-unapplied migrations by hash. In one transaction, run each one's SQL split on `--> statement-breakpoint`, then insert `(hash, created_at = when)` into `__drizzle_migrations`.
+  3. **Gap fix:** drizzle skips any migration whose journal `when` is older than the newest applied row. A branch migration merged with an older timestamp would never apply. Before `migrate`, on a database that has migrations, find the unapplied ones (by hash) that are not newer than that row. A later migration can need their tables. In one transaction, run each one's SQL split on `--> statement-breakpoint`, then insert `(hash, created_at = when)` into `__drizzle_migrations`.
 
 ### 4.2 Backup (`src/db/backup.ts`)
 
@@ -204,6 +204,7 @@ Only the database path has an environment override (`BRAIN_DB`). Every other fil
 | Embedding model cache | `~/.central-brain/models` | `createFastEmbedder(cacheDir)` |
 | Model map (`modelMap`) | `~/.central-brain/config.json` | `modelMap(configPath)` |
 | Worker limit (`maxWorkers`) | `~/.central-brain/config.json` | `readMaxWorkers(configPath)`, or `new WorkerManager(db, { maxWorkers })` |
+| Default worker (`defaultAgent`) | `~/.central-brain/config.json` | `readDefaultAgent(configPath)` |
 | ntfy config | `~/.central-brain/ntfy.json` (`NTFY_CONFIG_PATH`) | `loadNtfyConfig(file)` |
 | UI agent log | `~/.central-brain/logs/ui.log` | `defaultAgentPaths(packageRoot).log` |
 
@@ -231,6 +232,8 @@ Generate the schema migrations with `npm run db:generate` after editing `schema.
 | `0002_funny_jack_power.sql` | `embeddings` + its unique index, and later column additions |
 | `0003_observations_fts.sql` | Hand-written FTS5 for observations |
 | `0004`–`0006` | Additive changes that bring the schema to §5: question fields, rules-v1 columns and tables (verify method, coverage, verdict, principle acks, work↔requirement links, `rules_version`), and web-UI tables and columns (worker runs/events, approval run fields, `goal_projects`) |
+| `0007_learning_status.sql` | `learnings.status`, so a learning can be retired without deletion |
+| `0008_goal_agent.sql` | `goals.created_by`, `goals.worker_agent`, `worker_runs.agent` |
 
 A from-scratch rebuild may collapse these into fewer files. It must end with exactly the schema in §5 and §6.
 
@@ -258,6 +261,8 @@ Conventions: all timestamps are ISO-8601 UTC strings (`new Date().toISOString()`
 | rules_version | integer | no | 0 | 1 for goals locked under the current rules |
 | completion_mode | text | yes | | `normal` / `forced` |
 | converge_snapshot | text | yes | | JSON converge report at completion |
+| created_by | text | yes | | `claude` / `codex`; null = unknown |
+| worker_agent | text | yes | | the user's choice of worker; null = no choice |
 
 ### 5.2 `goal_requirements`
 
@@ -341,7 +346,7 @@ A **principle** is a knowledge row with `category = 'principle'`, scope GLOBAL o
 
 ### 5.14 `learnings`
 
-`id` PK AI · `scope_type` · `scope_id` · `trigger` · `learning` NOT NULL · `usefulness_score` real NOT NULL default 1 · `times_used` integer NOT NULL default 0 · `created_at` NOT NULL · `last_used_at`.
+`id` PK AI · `scope_type` · `scope_id` · `trigger` · `learning` NOT NULL · `usefulness_score` real NOT NULL default 1 · `times_used` integer NOT NULL default 0 · `status` NOT NULL default `active` (`active` \| `retired`) · `created_at` NOT NULL · `last_used_at`.
 
 ### 5.15 `observations`
 
@@ -383,7 +388,7 @@ Legacy rows with `verdict = NULL` are read as `passed ? 'verified' : 'failed'`.
 
 ### 5.24 `worker_runs`
 
-`id` text PK (`RUN-<nanoid(10)>`) · `goal_id` → goals.id NOT NULL · `session_id` (Claude session id, for `--resume`) · `status` NOT NULL default `'queued'` · `cwd` NOT NULL · `pid` integer · `exit_reason` · `created_at` NOT NULL · `started_at` · `ended_at`.
+`id` text PK (`RUN-<nanoid(10)>`) · `goal_id` → goals.id NOT NULL · `session_id` (Claude session id or Codex thread id) · `agent` NOT NULL default `'claude'` (`claude` / `codex`) · `status` NOT NULL default `'queued'` · `cwd` NOT NULL · `pid` integer · `exit_reason` · `created_at` NOT NULL · `started_at` · `ended_at`.
 
 Statuses: `queued starting working waiting_answers waiting_approval completed stopped failed`. Active = the first five.
 
@@ -619,7 +624,9 @@ Return `{ goalId, rulesVersion, converged, findings, criteria:[{id, description,
 | `questions.ts` | add/answer/dismiss/list, brain upsert, clarification status |
 | `work.ts` | work units, dependencies, serves-links, `readyWorkUnits` |
 | `decisions.ts` | decisions, observations, approvals (`addApproval`, `resolveApproval`) |
-| `knowledge.ts` | knowledge add/get/verify/invalidate/supersede/list; learnings add/useful/list |
+| `knowledge.ts` | knowledge add/get/verify/invalidate/supersede/list; learnings add/useful/retire/restore/list (active only by default) |
+| `scope.ts` | `isGlobalScope`, `scopeKey`: scope comparison that accepts mixed case and missing types |
+| `audit.ts` | `auditMemory`: read-only report (§12.1) |
 | `projects.ts` | projects and repos |
 | `scanner.ts` | workspace discovery and registration |
 | `goal-project.ts` | goal's project, cwd link, one-time inference |
@@ -757,7 +764,7 @@ It touches the goal and returns the goal, the requirements, completed/pending/re
 | type | text | filter |
 |---|---|---|
 | knowledge | statement | `status = 'active'` only |
-| learning | learning | |
+| learning | learning | `status = 'active'` only |
 | decision | decision | |
 | failure | error_message | scope = NULL |
 | goal | title | scope = `GOAL`, `goal:<id>` |
@@ -804,21 +811,31 @@ It touches the goal and returns the goal, the requirements, completed/pending/re
 
 ## 12. Context for sessions
 
-`getContext(db, {goalId?, budget=30})` is the payload the SessionStart hook injects:
+`getContext(db, {goalId?, budget=30, cwd?})` is the payload the SessionStart hook injects:
 
 - If migrations are pending, return `{ schemaPending: true, notice }`.
 - `goal` = the given goal, else `currentGoal`.
 - `requirements` and open work units (not completed or skipped) of that goal.
 - Four capped categories, split by budget:
   - decisions of the goal;
-  - knowledge, ranked: goal-scoped first, then GLOBAL, then others; inside each bucket, most recently verified/created first, then by confidence;
-  - learnings, sorted by usefulness, then by times used;
+  - knowledge, ranked: goal-scoped first, then the project of `cwd` (`projectForPath`), then GLOBAL, then others; inside each bucket, most recently verified/created first, then by confidence;
+  - active learnings, in the same bucket order; inside each bucket, by times used, then newest;
   - up to 10 related goals.
 
   Each category gets `floor(budget/4)`. Leftover budget backfills in that order.
+- `project`: `{id, name}` of the registered project of `cwd`, or null.
 - `recommendedModel`, `openMaterialQuestions` count.
 - `staleGoals` and `staleNotice`: `"<n> stale goals: <ids> — complete, cancel or resume"`.
 - `schemaPending: false`.
+
+### 12.1 Memory audit
+
+`auditMemory(db, {model, staleDays=60, minSimilarity=0.88, limit=20})` reads active knowledge and learnings and never writes. If migrations are pending, it returns the schema notice. Each section is `{total, items}`, where `items` holds the first `limit` findings and each finding has an `action`:
+
+- `stale`: `staleDays` or more since the entry was verified (for a learning: marked useful), else created.
+- `nearDuplicates`: cosine of the stored vectors at or above `minSimilarity`, or equal text. It compares two entries only when they have the same scope or one is global.
+- `neverUsed`: learnings with `times_used` 0. Newer ones than `staleDays` get a "keep" action.
+- `inconsistentScopes`: no type, type not upper case, type that does not match the ID, PROJECT/GOAL type without an ID, or an ID that does not exist.
 
 ---
 
@@ -855,7 +872,8 @@ The entry point is `src/cli/index.ts` (commander, `program.parseAsync()` at the 
 | `repo add <name> [--project --path --remote --branch --language --framework]` / `list [--project]` | |
 | `knowledge add <statement> [-s scope=GLOBAL] [--scope-id] [-c] [--confidence] [--source] [--source-ref]` | |
 | `knowledge search <q> [-n]` / `verify <id>` / `invalidate <id>` / `supersede <id> <statement>` | |
-| `learning add <text> [-s] [--scope-id] [--trigger]` / `search <q>` / `useful <id>` | |
+| `learning add <text> [-s] [--scope-id] [--trigger]` / `search <q>` / `useful <id>` / `retire <id>` / `restore <id>` | |
+| `audit [--stale-days 60] [-n limit]` | `auditMemory`, passive open |
 | `decision add <text> [-g] [-r] [--alternatives] [--risk] [--irreversible]` / `list [-g]` | |
 | `observe <text> [-g] [-s] [--scope-id]` | |
 | `approval add <action> [--risk=IRREVERSIBLE] [-g]` / `resolve <id> <status>` | |
@@ -875,7 +893,7 @@ Commander detail: call `program.enablePositionalOptions()` and `uiCmd.enablePosi
 `brain ui` wiring:
 
 1. Resolve the config.
-2. Create `WorkerManager` (default cwd `~/Projects`). `BRAIN_WORKER_COMMAND` (a JSON array) swaps the `claude` binary in tests.
+2. Create `WorkerManager` (default cwd `~/Projects`). `BRAIN_WORKER_COMMAND` (a JSON array) swaps the `claude` binary in tests, and `BRAIN_CODEX_COMMAND` the `codex` binary.
 3. Create `ChangeFeed`, then `startUiServer`.
 4. Call `manager.recoverStale()` only after the port is bound.
 5. Attach the notifier if `~/.central-brain/ntfy.json` exists.
@@ -926,6 +944,8 @@ Commander detail: call `program.enablePositionalOptions()` and `uiCmd.enablePosi
 | `brain_learning_add` | learning, scopeType?, scopeId?, trigger? | Store reusable experience-derived guidance |
 | `brain_learning_search` | query, limit? | Hybrid (FTS + semantic) search over learnings |
 | `brain_learning_useful` | id | Record that a learning was useful |
+| `brain_learning_retire` | id | Hide a learning from search and session context, after user approval |
+| `brain_audit` | staleDays?, limit? | Read-only memory audit |
 | `brain_decision_add` | decision, goalId?, reason?, alternatives?, riskLevel?, reversible?, scopeType?, scopeId? | Record a decision with reasoning |
 | `brain_observation_add` | observation, goalId?, workUnitId?, scopeType?, scopeId? | Record an observed fact during execution |
 | `brain_approval_add` | action, riskLevel (default IRREVERSIBLE), goalId?, decisionId? | Record a pending approval for a risky/irreversible action |
@@ -948,7 +968,7 @@ Commander detail: call `program.enablePositionalOptions()` and `uiCmd.enablePosi
 | `brain_question_dismiss` | id, reason | Dismiss a question as not material (reason required) |
 | `brain_question_list` | goalId, open? | List a goal's questions (open = pending only) |
 
-That is 52 tools. Enum values match §5 and §9.1.
+That is 54 tools. Enum values match §5 and §9.1.
 
 ---
 
@@ -1022,7 +1042,9 @@ All bodies are JSON objects of at most 100 000 bytes. Errors return `{error}` wi
 | `GET /api/projects` | All projects. |
 | `GET /api/needs-you` | Open material questions of non-terminal goals, plus pending worker approvals, plus `count`. |
 | `GET /api/goals/:id` | Detail: goal, project, requirements, questions, approvals, decisions, failures, verifications, runs, events, `openQuestions` ids, and a **timeline** sorted by `ts`. The timeline holds goal created/locked/started/completed; each question with its answer or dismissal note; decisions; failures; verifications (`verified` / `verify-failed`); worker events as `worker-<kind>`. `text` and `user` events show their full detail; other events show the summary. |
-| `POST /api/goals` `{title, objective, projectId?}` | Create the goal. Link the project and use its root as the worker cwd. Run the intake report. Start a worker. Return 201. A worker launch error is reported in the response, not as a failed create. |
+| `GET /api/agents` | `{agents, defaultAgent}` for the new goal form. |
+| `POST /api/goals/:id/agent` `{agent}` | Choose the worker agent. 409 while a worker is active. |
+| `POST /api/goals` `{title, objective, projectId?, agent?}` | Create the goal. Link the project and use its root as the worker cwd. Run the intake report. Start a worker. Return 201. A worker launch error is reported in the response, not as a failed create. |
 | `POST /api/questions/:id/answer` `{answer, as?, …}` / `…/dismiss` `{reason}` | Then `workers.answersUpdated(goalId)` and `announce`. |
 | `POST /api/approvals/:id` `{decision: allow\|deny, note?}` | `workers.decide`. |
 | `POST /api/goals/:id/project` `{projectId: string\|null}` | `setGoalProject` (`''` or null clears it). |
@@ -1031,9 +1053,16 @@ All bodies are JSON objects of at most 100 000 bytes. Errors return `{error}` wi
 
 ---
 
-## 16. Headless Claude workers
+## 16. Headless workers
 
-### 16.1 Protocol (`src/workers/protocol.ts`)
+A worker is Claude Code or Codex. `agentForGoal` (`src/services/agents.ts`) picks it: `goals.worker_agent` (the user's choice), else `goals.created_by`, else `defaultAgent`.
+
+- `brain_goal_create` sets `created_by` from the MCP client name (`claude*` or `codex*`). A tool argument cannot set it. `brain goal create` sets it from the environment (`CLAUDECODE`, or `CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_CI`). Markers of both agents mean unknown.
+- A worker process does not get these markers from the UI process (`withoutAgentMarkers`).
+
+`src/workers/agent.ts` defines `AgentSession`, the interface between the manager and one agent process: `open()`, `turn(text)`, `onLine(line) → {messages, send}` and `decide(requestId, decision, input, note)`. `claudeSession` (§16.1) and `codexSession` (§16.1a) implement it. Both give the manager the same `WorkerMessage` kinds. `fatal {reason}` ends the run as `failed`.
+
+### 16.1 Claude Code protocol (`src/workers/protocol.ts`)
 
 This is the only module that knows Claude Code's stream-json shapes.
 
@@ -1093,10 +1122,37 @@ These shapes were confirmed by a probe against Claude Code 2.1.283.
   - `nudgeMessage`: "Continue <id> until it is verified complete. If you need the user: before lock, add a Brain question and end your turn; after lock, call brain_goal_block with your question and end your turn."
   - `resumeMessage`: "Resume work on <id>: run brain_goal_resume, check for answered questions, and continue."
 
+### 16.1a Codex protocol (`src/workers/codex.ts`)
+
+This is the only module that knows the `codex app-server` shapes: JSON-RPC over stdio, one object per line, no `jsonrpc` field. `codex exec` cannot wait for an approval, so it is not used.
+
+- Order: `initialize` → `initialized` → `thread/start` (or `thread/resume` with the saved session id) → `turn/start` per message. A first message waits until the thread is ready.
+- Thread parameters: `sandbox: workspace-write`, `approvalPolicy: on-request`, `approvalsReviewer: user`, `developerInstructions: workerSystemPrompt(goalId, 'codex')`. `config` sets `sandbox_workspace_write.network_access` to false and `writable_roots` to empty, so wider access in the user's Codex config cannot skip the cards. The model comes from the user's Codex config.
+- The Codex system prompt spells out the goal flow, because Codex has no global Central Brain rules.
+
+| From Codex | Result |
+|---|---|
+| `item/commandExecution/requestApproval` | `permission` `Bash`; names the host of a network request. The wrapper is removed only for `/bin` or `/usr/bin` `zsh`, `bash`, `sh` with one complete quoted argument, and `raw_command` keeps the original. No command and no host: decline without a card |
+| `item/fileChange/requestApproval` | `permission` `Edit`; the paths come from `item/started` of the same thread and item, sub-agents included. A move names both paths. No known path: decline without a card |
+| `item/permissions/requestApproval` | `permission` `Permissions` (HIGH); allow grants only the requested permissions, for the turn |
+| `mcpServer/elicitation/request` for a tool call | `central-brain`: accept at once. Other servers: `permission` `mcp__<server>`. Other elicitations: decline |
+| `item/tool/requestUserInput` | Answer: record a Brain question and end the turn |
+| Any other request | JSON-RPC error `-32601` |
+| `item/started`, `item/completed` | `assistant` text and tools; `tool_result` for a failure |
+| `turn/completed` | `result`; `fatal` when the turn failed |
+| Refused request, or failed start of the `central-brain` MCP server | `fatal` |
+
+- Codex counts its request ids from 0 in every process. The stored request id is `<random key of the process>:<id>`, so a decision on a card of an earlier process sends nothing.
+- Allow answers `accept`, deny answers `decline`. The protocol has no field for a note, so a note goes into the running turn with `turn/steer`.
+- Messages of other threads (sub-agents) do not drive the run.
+- Codex writes `trust_level = "trusted"` for the cwd into its `config.toml` at `thread/start`.
+
+Confirmed against Codex CLI 0.172.0.
+
 ### 16.2 Store (`src/services/workers.ts`)
 
 - Functions: create/get/update/list runs, `activeRunForGoal`, `queuedRuns` (FIFO), `addEvent` (clips text), `listEvents`, `listGoalEvents` (across all runs of the goal, last 200, oldest first).
-- `riskForTool`: `Bash`, `WebFetch` and `WebSearch` → HIGH; everything else → MEDIUM.
+- `riskForTool`: `Bash`, `WebFetch`, `WebSearch` and `Permissions` → HIGH; everything else → MEDIUM.
 - `createPermissionApproval` stores an approval with run, request id, tool name, the input as JSON, and the risk. The action text is `Tool: <description — ><command|file_path|json>`, clipped to 500 chars.
 - `decidePermission(id, allow|deny, note)` works only on pending approvals.
 
@@ -1105,7 +1161,7 @@ These shapes were confirmed by a probe against Claude Code 2.1.283.
 - Concurrency: `maxWorkers` from `~/.central-brain/config.json` (`maxWorkers`, positive integer), default **2**. `pump()` launches queued runs while slots are free.
 - `recoverStale()` runs only after the UI owns its port. It marks every active run left by a previous server as `stopped` with exit reason "server restarted".
 - `start(goal, {cwd})`: refuse if the goal already has an active run. Create a queued run, keep `firstMessage`, then pump.
-- `resume(goal)`: find the last run with a session id. If there is none, call `start`. If its process is still exiting, refuse ("still shutting down"). Otherwise requeue it with `resumeMessage`.
+- `resume(goal)`: find the last run with a session id. If there is none, call `start`. If it belongs to another agent than the goal has now, start a new run in the same cwd. If its process is still exiting, refuse ("still shutting down"). Otherwise requeue it with `resumeMessage`.
 - `stop(run)`: set `stopped` ("stopped by user"), then terminate the process (SIGTERM, then SIGKILL after 5 s).
 - `launch`:
   1. Spawn with `stdio: pipe` in the run's cwd.
@@ -1145,8 +1201,8 @@ These shapes were confirmed by a probe against Claude Code 2.1.283.
 | live, between turns | Write it now (`sent`). |
 | live, mid-turn | Queue it for turn end (`queued`). |
 | process gone | Error. |
-| no active run, has a session | Resume with the message (`resumed`). |
-| never ran | Start with brief + message (`started`). |
+| no active run, has a session of the goal's agent | Resume with the message (`resumed`). |
+| never ran, or the agent changed | Start with brief + message (`started`). |
 
   The message is stored as a `user` event only after delivery or queueing succeeds.
 - Exit: an unexpected exit gives `failed` with `exit code N — <last 3 stderr lines>`. A spawn error gives `failed` with `spawn error: …`. Both then pump.
@@ -1180,7 +1236,7 @@ These shapes were confirmed by a probe against Claude Code 2.1.283.
   ```
   /usr/bin/caffeinate -s <node execPath> <repo>/dist/cli/index.js ui --no-open --host <host|none> --port <port> [--allow-ip <ip>]…
   ```
-- `RunAtLoad` and `KeepAlive` are set. stdout and stderr go to the log. `EnvironmentVariables` = `PATH` from the installing shell (fallback `/usr/bin:/bin`; workers need `claude` on it), plus `BRAIN_DB` if it is set. XML-escape every value.
+- `RunAtLoad` and `KeepAlive` are set. stdout and stderr go to the log. `EnvironmentVariables` = `PATH` from the installing shell (fallback `/usr/bin:/bin`; workers need `claude` and `codex` on it), plus `BRAIN_DB` if it is set. XML-escape every value.
 - `installAgent`:
   1. `launchctl bootout gui/<uid>/<label>` (ignore errors).
   2. Write the plist.
@@ -1211,10 +1267,10 @@ The front end is plain ES modules with no build step and no framework.
   - a project picker;
   - question cards with answer and dismiss buttons;
   - approval cards (Allow / Deny + note);
-  - worker controls (Start / Resume / Stop);
+  - worker controls (Start / Resume / Stop) and the agent picker, disabled while a worker is active;
   - the timeline thread;
   - a message box (1–4000 chars, Cmd/Ctrl+Enter sends);
-  - a "New goal" form (title, objective, project).
+  - a "New goal" form (title, objective, project, worker agent).
 - `markdown.js` (safe renderer for thread messages):
   - It HTML-escapes all text first and strips `\u0000`. Finished HTML is held in `\u0000n\u0000` placeholders.
   - Inline: `` `code` ``, `[label](url)` and bare URLs. Links work only for `http`, `https` and `mailto`, with `target=_blank rel=noopener noreferrer`. Bold `**x**`, italic `*x*`/`_x_`; the markers must touch non-space text.
@@ -1230,7 +1286,8 @@ Use vitest with in-memory or temp-file databases only. Never touch `~/.central-b
 
 - `openDb(':memory:')` + `migrateDb`, or a temp file for WAL and backup tests;
 - `fakeEmbedder()`;
-- a fake `claude` script (`tests/fixtures/fake-claude.mjs`) that speaks stream-json, injected through `WorkerManager({command})` or `BRAIN_WORKER_COMMAND`.
+- a fake `claude` script (`tests/fixtures/fake-claude.mjs`) that speaks stream-json, injected through `WorkerManager({command})` or `BRAIN_WORKER_COMMAND`;
+- a fake Codex app server (`tests/fixtures/fake-codex.mjs`), injected through `codexCommand` or `BRAIN_CODEX_COMMAND`.
 
 Cover at least these test files:
 
@@ -1246,6 +1303,7 @@ Cover at least these test files:
 | `import-claude-mem.test.ts` | Idempotency, project resolution |
 | `mcp.test.ts`, `cli.test.ts` | Tool registration/errors, CLI JSON output and exit codes |
 | `workers-store.test.ts`, `worker-chat.test.ts` | Run store, `send` delivery matrix |
+| `agents.test.ts`, `codex-worker.test.ts` | Creating agent, choice of worker, Codex life cycle, approvals and errors |
 | `web-remote.test.ts` | Source-IP/Host/Origin gates, LAN listener up/down |
 | `notifier.test.ts` | `pushFor` transitions, snapshot-first |
 | `web-markdown.test.ts` | Escaping, links, emphasis edge cases |
@@ -1360,7 +1418,7 @@ Then start a new Claude Code session. The SessionStart context must show, and ea
 
 - **No secrets in Brain.** Store env var or credential names only. `ntfy.json` holds a token, so keep it at mode 600 and outside the DB and the repo.
 - **No auto-migration of the live DB** from passive paths. `brain migrate` always snapshots first. Migrations must be additive.
-- **The web UI has no login.** The source-IP allowlist, the Host check and the Origin check are the gates. Add a Tailscale ACL as a second gate. Anything that connects from an allowed address can launch auto-mode Claude workers.
+- **The web UI has no login.** The source-IP allowlist, the Host check and the Origin check are the gates. Add a Tailscale ACL as a second gate. Anything that connects from an allowed address can launch Claude Code and Codex workers.
 - **Workers ask; they never decide** user-visible behaviour, material questions or forced locks. Risky tool calls go to the user as approval cards.
 - **Brain never runs sudo.** Keeping the Mac awake with the lid closed (`pmset`) is a manual user step.
 
