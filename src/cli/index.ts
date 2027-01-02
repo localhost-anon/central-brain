@@ -11,6 +11,7 @@ import { ChangeFeed } from '../web/change-feed.js';
 import { startUiServer } from '../web/server.js';
 import { Notifier, loadNtfyConfig, ntfySender, NTFY_CONFIG_PATH } from '../web/notifier.js';
 import { backupDb } from '../db/backup.js';
+import { agentFromEnv, readDefaultAgent } from '../services/agents.js';
 import * as goals from '../services/goals.js';
 import * as work from '../services/work.js';
 import * as projects from '../services/projects.js';
@@ -91,7 +92,7 @@ goal.command('create <title>').option('-o, --objective <text>')
   .action((title, o) => run(() => {
     const d = db();
     if (o.project) projects.getProject(d, o.project); // an unknown project fails before a goal is created
-    const g = goals.createGoal(d, { title, objective: o.objective ?? title, riskLevel: o.risk, autonomyLevel: o.autonomy, complexity: o.complexity });
+    const g = goals.createGoal(d, { title, objective: o.objective ?? title, riskLevel: o.risk, autonomyLevel: o.autonomy, complexity: o.complexity, createdBy: agentFromEnv(process.env) });
     out({ ...g, project: goalProjects.linkGoalToCwd(d, g.id, { cwd: process.cwd(), project: o.project }) });
   }));
 goal.command('set-project <id> <project>').description('Set the goal\'s project ("none" clears it)')
@@ -339,7 +340,7 @@ const collect = (v: string, acc: string[] = []) => [...acc, v];
 program.enablePositionalOptions();
 const uiCmd = program.command('ui')
   .enablePositionalOptions()
-  .description('Start the Brain web UI on 127.0.0.1 and the LAN IP (launches Claude workers)')
+  .description('Start the Brain web UI on 127.0.0.1 and the LAN IP (launches Claude Code and Codex workers)')
   .option('--port <n>', 'port (default 4410, env BRAIN_UI_PORT)')
   .option('--host <ip>', 'extra address to listen on (the Mac\'s Tailscale IP), or "none" (default 100.92.71.97, env BRAIN_UI_HOST)')
   .option('--allow-ip <ip>', 'source IP allowed to connect; repeatable; replaces the default list (env BRAIN_UI_ALLOW_IPS)', collect)
@@ -348,10 +349,14 @@ const uiCmd = program.command('ui')
     const cfg = resolveUiConfig({ port: o.port, host: o.host, allowIp: o.allowIp });
     const d = db();
     let ui: Awaited<ReturnType<typeof startUiServer>> | null = null;
+    const defaultAgent = readDefaultAgent();
     const manager = new WorkerManager(d, {
       defaultCwd: path.join(os.homedir(), 'Projects'),
-      // Test hook: BRAIN_WORKER_COMMAND='["node","tests/fixtures/fake-claude.mjs"]' swaps the real claude binary.
+      defaultAgent,
+      // Test hooks: BRAIN_WORKER_COMMAND='["node","tests/fixtures/fake-claude.mjs"]' swaps the real claude binary,
+      // BRAIN_CODEX_COMMAND does the same for codex.
       command: process.env.BRAIN_WORKER_COMMAND ? JSON.parse(process.env.BRAIN_WORKER_COMMAND) : undefined,
+      codexCommand: process.env.BRAIN_CODEX_COMMAND ? JSON.parse(process.env.BRAIN_CODEX_COMMAND) : undefined,
       onEvent: (e) => {
         if (!ui) return;
         if (e.type === 'worker-event') ui.broadcast('worker-event', e);
@@ -360,7 +365,7 @@ const uiCmd = program.command('ui')
     });
     const feed = new ChangeFeed(d);
     const server = ui = await startUiServer({
-      db: d, workers: manager, feed, embedder, port: cfg.port, host: cfg.host, allowIps: cfg.allowIps,
+      db: d, workers: manager, defaultAgent, feed, embedder, port: cfg.port, host: cfg.host, allowIps: cfg.allowIps,
       webRoot: path.join(packageRoot(), 'web'), defaultCwd: path.join(os.homedir(), 'Projects'),
     });
     manager.recoverStale(); // only after the port is ours (a losing second instance exits above)

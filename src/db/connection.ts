@@ -94,10 +94,16 @@ export function migrateDb(db: BrainDb): void {
   if (applied > 0 && pendingMigrations(db) > 0 && db.$client.name !== ':memory:') {
     backupDb(db, snapshotDir(db));
   }
+  // drizzle skips any migration whose journal `when` is not newer than the newest applied row. A branch
+  // migration merged with an older timestamp (0006, web-ui) would never apply. Apply such gaps first:
+  // a later migration can need their tables (0008 alters worker_runs, which 0006 creates).
+  if (applied > 0) applyGaps(db);
   migrate(db, { migrationsFolder: migrationsFolder() });
-  // drizzle skips any migration whose journal `when` is older than the newest applied row. A branch
-  // migration merged with an older timestamp (0006, web-ui) would never apply; apply such gaps here.
-  const gaps = unappliedMigrations(db);
+}
+
+function applyGaps(db: BrainDb): void {
+  const { newest } = db.$client.prepare('SELECT max(created_at) newest FROM __drizzle_migrations').get() as { newest: number };
+  const gaps = unappliedMigrations(db).filter(m => m.when <= Number(newest));
   if (gaps.length === 0) return;
   db.$client.transaction(() => {
     for (const m of gaps) {

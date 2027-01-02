@@ -57,6 +57,13 @@
       "when": 1798825777214,
       "tag": "0007_learning_status",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798869815185,
+      "tag": "0008_goal_agent",
+      "breakpoints": true
     }
   ]
 }

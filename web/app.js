@@ -464,11 +464,14 @@ async function renderAudit(seq) {
 }
 
 // ---------- new goal ----------
+const AGENT_NAME = { claude: 'Claude Code', codex: 'Codex' };
+const agentOptions = selected => Object.entries(AGENT_NAME)
+  .map(([id, name]) => `<option value="${id}" ${id === selected ? 'selected' : ''}>${name}</option>`).join('');
 const projectOptions = (projects, selected) => `<option value="">No project</option>${projects.sort((a, b) => a.name.localeCompare(b.name))
   .map(p => `<option value="${esc(p.id)}" ${p.id === selected ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}`;
 
 async function renderNew(seq, preProject) {
-  const [projects] = await Promise.all([api('/api/projects'), loadGoals()]);
+  const [projects, { defaultAgent }] = await Promise.all([api('/api/projects'), api('/api/agents'), loadGoals()]);
   if (superseded(seq)) return;
   scopeTitle.textContent = 'New goal';
   view.innerHTML = `<form class="new-form" id="new-form" novalidate>
@@ -476,6 +479,7 @@ async function renderNew(seq, preProject) {
     <label>Title <input class="field" id="title" autocomplete="off" placeholder="Search recipes by ingredient"></label>
     <label>Outcome <textarea class="field" id="objective" rows="5" placeholder="A cook finds every recipe that uses an ingredient they have."></textarea></label>
     <label>Project <select class="field" id="project">${projectOptions(projects, preProject)}</select></label>
+    <label>Worker <select class="field" id="agent">${agentOptions(defaultAgent)}</select></label>
     <label class="check"><input type="checkbox" id="start" checked><span>Start a worker now<small>It runs in the project's folder on the Mac. It asks you before it changes anything you would notice.</small></span></label>
     <button class="btn primary" id="create" type="submit">Create goal</button></form>`;
   $('title').focus({ preventScroll: true });
@@ -488,7 +492,7 @@ async function renderNew(seq, preProject) {
     try {
       const out = await api('/api/goals', {
         title: $('title').value, objective: $('objective').value,
-        projectId: $('project').value || undefined, startWorker: $('start').checked,
+        projectId: $('project').value || undefined, agent: $('agent').value, startWorker: $('start').checked,
       });
       if (out.workerError) toast(`Goal created. The worker did not start: ${out.workerError}`, 'bad');
       else toast('Goal created');
@@ -546,6 +550,7 @@ async function renderGoal(seq, id, { first = false } = {}) {
   scopeTitle.textContent = d.project?.name ?? 'No project';
   const run = d.runs[0];
   const active = run && ACTIVE_RUN.includes(run.status);
+  const canResume = d.runs.find(r => r.sessionId)?.agent === d.agent;   // a session belongs to one agent
   const reqs = t => d.requirements.filter(r => r.requirementType === t);
   const open = d.questions.filter(q => d.openQuestions.includes(q.id));
   const pending = d.approvals.filter(a => a.status === 'pending' && a.runId);
@@ -568,8 +573,9 @@ async function renderGoal(seq, id, { first = false } = {}) {
     ${waitingText ? `<section class="decisions" aria-label="Waiting for you"><h2>${waitingText} for you</h2>
       ${pending.map(a => approvalCard(a, false)).join('')}${open.length ? questionCard(g.id, g.title, open, { showGoal: false }) : ''}</section>` : ''}
     <div class="goal-tools">
-      ${!active && !finished ? `<button class="btn ${k === 'needs' ? '' : 'primary'}" data-worker="${run?.sessionId ? 'resume' : 'start'}">${run?.sessionId ? 'Resume worker' : 'Start worker'}</button>` : ''}
+      ${!active && !finished ? `<button class="btn ${k === 'needs' ? '' : 'primary'}" data-worker="${d.runs.some(r => r.sessionId) ? 'resume' : 'start'}">${canResume ? 'Resume worker' : 'Start worker'}</button>` : ''}
       ${active ? '<button class="btn" data-worker="stop">Stop worker</button>' : ''}
+      ${finished ? '' : `<label class="inline"${active ? ' title="Stop the worker to change this"' : ''}>Worker <select class="field" id="goal-agent" ${active ? 'disabled' : ''}>${agentOptions(d.agent)}</select></label>`}
       <label class="inline">Project <select class="field" id="goal-project">${projectOptions(projects, d.project?.id)}</select></label>
       <button type="button" class="link-btn latest" id="latest">${icon('down', 16)}Latest activity</button>
     </div>
@@ -595,6 +601,14 @@ async function renderGoal(seq, id, { first = false } = {}) {
       e.target.blur();
       if (hasDraft()) markStale(); else refresh();
     } catch (err) { toast(err.message, 'bad'); }
+  });
+  $('goal-agent')?.addEventListener('change', async e => {
+    try {
+      const out = await api(`/api/goals/${encodeURIComponent(g.id)}/agent`, { agent: e.target.value });
+      toast(`${AGENT_NAME[out.agent]} runs this goal from now on`);
+      e.target.blur();
+      if (hasDraft()) markStale(); else refresh();
+    } catch (err) { toast(err.message, 'bad'); e.target.value = d.agent; }
   });
   const chat = $('chat');
   const chatText = $('chat-text');

@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import type { BrainDb } from '../db/connection.js';
 import { approvals, workerEvents, workerRuns } from '../db/schema.js';
+import type { Agent } from './agents.js';
 import type { Approval } from './decisions.js';
 
 export type WorkerRun = typeof workerRuns.$inferSelect;
@@ -15,9 +16,9 @@ export const ACTIVE_RUN_STATUSES: readonly RunStatus[] = ['queued', 'starting', 
 const now = () => new Date().toISOString();
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
 
-export function createRun(db: BrainDb, input: { goalId: string; cwd: string }): WorkerRun {
+export function createRun(db: BrainDb, input: { goalId: string; cwd: string; agent?: Agent }): WorkerRun {
   const id = `RUN-${nanoid(10)}`;
-  db.insert(workerRuns).values({ id, goalId: input.goalId, cwd: input.cwd, status: 'queued', createdAt: now() }).run();
+  db.insert(workerRuns).values({ id, goalId: input.goalId, cwd: input.cwd, agent: input.agent ?? 'claude', status: 'queued', createdAt: now() }).run();
   return getRun(db, id);
 }
 
@@ -76,7 +77,7 @@ export function listGoalEvents(db: BrainDb, goalId: string, opts: { limit?: numb
 }
 
 export function riskForTool(toolName: string): 'HIGH' | 'MEDIUM' {
-  return ['Bash', 'WebFetch', 'WebSearch'].includes(toolName) ? 'HIGH' : 'MEDIUM';
+  return ['Bash', 'WebFetch', 'WebSearch', 'Permissions'].includes(toolName) ? 'HIGH' : 'MEDIUM';
 }
 
 export function createPermissionApproval(db: BrainDb, input: {

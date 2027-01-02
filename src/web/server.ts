@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { BrainDb } from '../db/connection.js';
+import type { Agent } from '../services/agents.js';
 import type { Embedder } from '../services/embedder.js';
 import type { WorkerControl } from '../workers/manager.js';
 import type { ChangeFeed } from './change-feed.js';
@@ -24,6 +25,8 @@ export interface UiServerOptions {
   log?: (msg: string) => void;
   /** Folder of the night audit reports (default: night-audit beside the database). */
   auditDir?: string;
+  /** Worker for a goal with no known creating agent; Claude Code when not given. */
+  defaultAgent?: Agent;
   /** Peer address of a request (injectable for tests, which cannot bind arbitrary source IPs). */
   remoteAddressOf?: (req: http.IncomingMessage) => string | undefined;
 }
@@ -97,7 +100,7 @@ export async function startUiServer(opts: UiServerOptions) {
       req.on('close', () => { clearInterval(beat); clients.delete(res); });
       return;
     }
-    if (await handleApi({ db: opts.db, workers: opts.workers, embedder: opts.embedder, defaultCwd: opts.defaultCwd, announce, auditDir: opts.auditDir ?? auditDir(opts.db) }, req, res, url)) return;
+    if (await handleApi({ db: opts.db, workers: opts.workers, embedder: opts.embedder, defaultCwd: opts.defaultCwd, announce, auditDir: opts.auditDir ?? auditDir(opts.db), defaultAgent: opts.defaultAgent ?? 'claude' }, req, res, url)) return;
     if (req.method !== 'GET') { res.writeHead(405).end(); return; }
     const rel = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '');
     const file = path.resolve(opts.webRoot, rel);

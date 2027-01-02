@@ -4,6 +4,7 @@ import { z, type ZodRawShape } from 'zod';
 import {
   openDb, migrateDb, appliedMigrations, pendingMigrations, SCHEMA_NOTICE, type BrainDb,
 } from '../db/connection.js';
+import { agentFromClientName } from '../services/agents.js';
 import * as goals from '../services/goals.js';
 import * as work from '../services/work.js';
 import * as projects from '../services/projects.js';
@@ -55,8 +56,8 @@ export function buildServer(db: BrainDb): McpServer {
   }, (a) => {
     const { project, ...input } = a;
     if (project) projects.getProject(db, project); // an unknown project fails before a goal is created
-    const g = goals.createGoal(db, input);
-    // The MCP server runs in the Claude session's working folder (stdio, one per session).
+    const g = goals.createGoal(db, { ...input, createdBy: agentFromClientName(server.server.getClientVersion()?.name) });
+    // The MCP server runs in the agent session's working folder (stdio, one per session).
     return { ...g, project: goalProjects.linkGoalToCwd(db, g.id, { cwd: process.cwd(), project }) };
   });
   tool('brain_goal_get', 'Get a goal with its requirements', { id: z.string() },

@@ -4,16 +4,15 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import type { BrainDb } from '../db/connection.js';
+import { agentForGoal, withoutAgentMarkers, type Agent } from '../services/agents.js';
 import { getGoal, openMaterialQuestions } from '../services/goals.js';
 import type { Approval } from '../services/decisions.js';
 import {
   ACTIVE_RUN_STATUSES, activeRunForGoal, addEvent, createPermissionApproval, createRun, decidePermission,
   getRun, listRuns, pendingApprovals, queuedRuns, updateRun, type WorkerEvent, type WorkerRun,
 } from '../services/workers.js';
-import {
-  answersMessage, eventsFor, firstMessage, initializeRequest, nudgeMessage, parseWorkerLine,
-  permissionResponse, resumeMessage, userMessage, workerArgs, workerSystemPrompt,
-} from './protocol.js';
+import { agentLaunch, type AgentSession } from './agent.js';
+import { answersMessage, eventsFor, firstMessage, nudgeMessage, resumeMessage, type WorkerMessage } from './protocol.js';
 
 export type ManagerEvent =
   | { type: 'run-changed'; goalId: string; runId: string; status: string }
@@ -44,7 +43,7 @@ export function readMaxWorkers(configPath = path.join(os.homedir(), '.central-br
 }
 
 interface Live {
-  child: ChildProcessWithoutNullStreams; goalId: string; nudged: boolean; stderr: string; ended: boolean;
+  child: ChildProcessWithoutNullStreams; session: AgentSession; goalId: string; nudged: boolean; stderr: string; ended: boolean;
   /** A user message is out and its `result` has not arrived yet. */
   inTurn: boolean;
   /** User messages sent mid-turn; delivered one per turn end, before any nudge. */
@@ -59,13 +58,19 @@ const KILL_AFTER_MS = 5000;
 export class WorkerManager implements WorkerControl {
   private live = new Map<string, Live>();
   private pendingFirst = new Map<string, string>();
-  private readonly command: string[];
+  private readonly commands: Record<Agent, string[]>;
+  private readonly defaultAgent: Agent;
   private readonly maxWorkers: number;
 
   constructor(private db: BrainDb, private opts: {
-    command?: string[]; maxWorkers?: number; defaultCwd: string; onEvent?: (e: ManagerEvent) => void;
+    /** The claude and codex commands; tests swap in a fake. */
+    command?: string[]; codexCommand?: string[];
+    /** Worker for a goal with no known creating agent. */
+    defaultAgent?: Agent;
+    maxWorkers?: number; defaultCwd: string; onEvent?: (e: ManagerEvent) => void;
   }) {
-    this.command = opts.command ?? ['claude'];
+    this.commands = { claude: opts.command ?? ['claude'], codex: opts.codexCommand ?? ['codex'] };
+    this.defaultAgent = opts.defaultAgent ?? 'claude';
     this.maxWorkers = opts.maxWorkers ?? readMaxWorkers();
   }
 
@@ -87,17 +92,29 @@ export class WorkerManager implements WorkerControl {
   start(goalId: string, o: { cwd?: string } = {}): WorkerRun {
     const goal = getGoal(this.db, goalId);
     if (activeRunForGoal(this.db, goalId)) throw new Error(`Goal ${goalId} already has an active worker.`);
-    const run = createRun(this.db, { goalId, cwd: o.cwd ?? this.opts.defaultCwd });
+    const run = createRun(this.db, { goalId, cwd: o.cwd ?? this.opts.defaultCwd, agent: this.agentFor(goalId) });
     this.pendingFirst.set(run.id, firstMessage(goal));
     this.emit({ type: 'run-changed', goalId, runId: run.id, status: 'queued' });
     this.pump();
     return getRun(this.db, run.id);
   }
 
+  private agentFor(goalId: string): Agent { return agentForGoal(getGoal(this.db, goalId), this.defaultAgent); }
+
+  /**
+   * The run whose session can go on. A session belongs to one agent, so after a change of agent
+   * there is none, and the new session starts in the folder of the previous one.
+   */
+  private lastSession(goalId: string): { resumable?: WorkerRun; cwd?: string } {
+    const last = listRuns(this.db, goalId).find(r => r.sessionId);
+    if (!last) return {};
+    return last.agent === this.agentFor(goalId) ? { resumable: last } : { cwd: last.cwd };
+  }
+
   resume(goalId: string): WorkerRun {
     if (activeRunForGoal(this.db, goalId)) throw new Error(`Goal ${goalId} already has an active worker.`);
-    const last = listRuns(this.db, goalId).find(r => r.sessionId);
-    if (!last) return this.start(goalId);
+    const { resumable: last, cwd } = this.lastSession(goalId);
+    if (!last) return this.start(goalId, { cwd });
     // The previous process for this run id is still exiting; relaunching now would share its live slot.
     if (this.live.has(last.id)) throw new Error(`Worker for ${goalId} is still shutting down; try again in a moment.`);
     this.pendingFirst.set(last.id, resumeMessage(goalId));
@@ -169,7 +186,7 @@ export class WorkerManager implements WorkerControl {
         delivery = 'sent';
       }
     } else {
-      const last = listRuns(this.db, goalId).find(r => r.sessionId);
+      const { resumable: last, cwd } = this.lastSession(goalId);
       if (last) {
         if (this.live.has(last.id)) throw new Error(`Worker for ${goalId} is still shutting down; try again in a moment.`);
         this.pendingFirst.set(last.id, msg);
@@ -177,7 +194,7 @@ export class WorkerManager implements WorkerControl {
         runId = last.id;
         delivery = 'resumed';
       } else {
-        const run = createRun(this.db, { goalId, cwd: o.cwd ?? this.opts.defaultCwd });
+        const run = createRun(this.db, { goalId, cwd: cwd ?? o.cwd ?? this.opts.defaultCwd, agent: this.agentFor(goalId) });
         this.pendingFirst.set(run.id, withUserMessage(firstMessage(goal), msg));
         this.emit({ type: 'run-changed', goalId, runId: run.id, status: 'queued' });
         runId = run.id;
@@ -198,14 +215,14 @@ export class WorkerManager implements WorkerControl {
 
   private turn(l: Live, text: string): void {
     l.inTurn = true;
-    this.write(l, userMessage(text));
+    this.write(l, l.session.turn(text));
   }
 
   decide(approvalId: number, decision: 'allow' | 'deny', note?: string): Approval {
     const a = decidePermission(this.db, approvalId, decision, note);
     const l = a.runId ? this.live.get(a.runId) : undefined;
     if (l && !l.ended && a.requestId) {
-      this.write(l, permissionResponse(a.requestId, decision, JSON.parse(a.requestJson ?? '{}'), note));
+      this.write(l, l.session.decide(a.requestId, decision, JSON.parse(a.requestJson ?? '{}'), note));
       const stillPending = pendingApprovals(this.db).some(p => p.runId === a.runId);
       if (!stillPending) this.setStatus(a.runId!, 'working');
     }
@@ -220,10 +237,10 @@ export class WorkerManager implements WorkerControl {
   }
 
   private launch(run: WorkerRun): void {
-    const [bin, ...pre] = this.command;
-    const args = [...pre, ...workerArgs({ systemPrompt: workerSystemPrompt(run.goalId), resumeSessionId: run.sessionId ?? undefined })];
-    const child = spawn(bin!, args, { cwd: run.cwd, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] });
-    const l: Live = { child, goalId: run.goalId, nudged: false, stderr: '', ended: false, inTurn: false, queue: [] };
+    const [bin, ...pre] = this.commands[run.agent as Agent];
+    const { args, session } = agentLaunch(run);
+    const child = spawn(bin!, [...pre, ...args], { cwd: run.cwd, env: withoutAgentMarkers(process.env), stdio: ['pipe', 'pipe', 'pipe'] });
+    const l: Live = { child, session, goalId: run.goalId, nudged: false, stderr: '', ended: false, inTurn: false, queue: [] };
     this.live.set(run.id, l);
     this.setStatus(run.id, 'starting', { pid: child.pid ?? null, startedAt: now(), endedAt: null });
     child.stderr.on('data', (d: Buffer) => { l.stderr = (l.stderr + d.toString()).slice(-2048); });
@@ -231,7 +248,7 @@ export class WorkerManager implements WorkerControl {
     readline.createInterface({ input: child.stdout }).on('line', line => this.onLine(run.id, l, line));
     child.on('exit', code => this.onExit(run.id, l, code));
     child.on('error', err => this.onSpawnError(run.id, l, err));
-    this.write(l, initializeRequest());
+    this.write(l, session.open());
     this.turn(l, this.pendingFirst.get(run.id) ?? resumeMessage(run.goalId));
     this.pendingFirst.delete(run.id);
   }
@@ -239,7 +256,15 @@ export class WorkerManager implements WorkerControl {
   private onLine(runId: string, l: Live, line: string): void {
     // Output from a stopped/finished or superseded process must not revive the run.
     if (l.ended || this.live.get(runId) !== l) return;
-    const msg = parseWorkerLine(line);
+    const { messages, send } = l.session.onLine(line);
+    this.write(l, send);
+    for (const msg of messages) {
+      if (l.ended) return;
+      this.onMessage(runId, l, msg);
+    }
+  }
+
+  private onMessage(runId: string, l: Live, msg: WorkerMessage): void {
     for (const e of eventsFor(msg)) {
       this.emit({ type: 'worker-event', goalId: l.goalId, runId, event: addEvent(this.db, runId, e) });
     }
@@ -254,6 +279,8 @@ export class WorkerManager implements WorkerControl {
       this.emit({ type: 'approval', goalId: l.goalId, runId, approvalId: a.id });
     } else if (msg.kind === 'result') {
       this.onTurnEnd(runId, l);
+    } else if (msg.kind === 'fatal') {
+      this.finish(runId, l, 'failed', msg.reason);
     }
   }
 
@@ -280,7 +307,7 @@ export class WorkerManager implements WorkerControl {
     }
   }
 
-  private finish(runId: string, l: Live, status: 'completed' | 'stopped', reason: string | null): void {
+  private finish(runId: string, l: Live, status: 'completed' | 'stopped' | 'failed', reason: string | null): void {
     this.setStatus(runId, status, { endedAt: now(), exitReason: reason });
     l.ended = true;
     l.child.stdin.end();
@@ -327,8 +354,9 @@ export class WorkerManager implements WorkerControl {
     this.pump();
   }
 
-  private write(l: Live, obj: unknown): void {
-    if (l.child.stdin.writable) l.child.stdin.write(JSON.stringify(obj) + '\n');
+  private write(l: Live, messages: unknown[]): void {
+    if (!l.child.stdin.writable) return;
+    for (const m of messages) l.child.stdin.write(JSON.stringify(m) + '\n');
   }
 
   private setStatus(runId: string, status: WorkerRun['status'], extra: Partial<WorkerRun> = {}): void {

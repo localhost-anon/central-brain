@@ -123,7 +123,19 @@ The MCP server exposes the same operations as `brain_*` tools. Examples include 
 
 ## Web UI and phone access
 
-`brain ui` starts a web UI. It lists goals, shows each goal's contract and live timeline, lets you answer worker questions and approve actions, and launches a headless Claude worker per goal.
+`brain ui` starts a web UI. It lists goals, shows each goal's contract and live timeline, lets you answer worker questions and approve actions, and launches a headless worker per goal: Claude Code or Codex.
+
+**Which agent runs a goal.** The agent that created the goal runs it. Claude Code runs the goals that Claude Code created, and Codex runs the goals that Codex created.
+
+- A goal with no known creator (made in the web UI, or before this feature) uses `defaultAgent` in `~/.central-brain/config.json`: `"claude"` (the default) or `"codex"`. Restart the UI after you change it.
+- You can choose another agent in the new goal form or on the goal page. On the goal page, stop the worker first. The new agent starts a new session and continues from the goal state in Brain.
+- No worker starts when an agent creates a goal. Start it on the goal page, or with "Start a worker now" in the new goal form.
+
+**Codex workers** need the `codex` command, a Codex login, and the `central-brain` MCP server in `~/.codex/config.toml`. They use the model from your Codex config.
+
+- A Codex worker writes freely in the project folder. Network access and changes outside that folder become approval cards. Codex also lets commands write in the temporary folders.
+- Brain tools run without a card. Tools of other MCP servers show a card when Codex asks for approval.
+- When a worker starts, Codex marks the project folder as trusted in `~/.codex/config.toml`.
 
 **Projects.** The sidebar groups goals by project. On a phone, the ☰ button opens it as a drawer. A goal's project is set in these ways:
 
@@ -147,7 +159,7 @@ Every other address gets `403`, and `~/.central-brain/logs/ui.log` records it as
 
 Configure it with `--host <ip|none>`, `--port <n>` and `--allow-ip <ip>` (repeatable), or with the env vars `BRAIN_UI_HOST`, `BRAIN_UI_PORT` and `BRAIN_UI_ALLOW_IPS`.
 
-> **No login.** Anything that can connect from an allowed address can launch auto-mode Claude workers on the Mac. The allowlist is the only gate. A Tailscale ACL that lets only the phone reach `100.92.71.97:4410` adds a second gate.
+> **No login.** Anything that can connect from an allowed address can launch Claude Code and Codex workers on the Mac. The allowlist is the only gate. A Tailscale ACL that lets only the phone reach `100.92.71.97:4410` adds a second gate.
 
 **Keep it running.** `brain ui install-agent` installs a launchd agent that starts `brain ui` at login and restarts it if it stops. The agent runs under `caffeinate -s`, so the Mac does not sleep while on AC power. Check it with `brain ui agent-status`, and remove it with `brain ui uninstall-agent`.
 

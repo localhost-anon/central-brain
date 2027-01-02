@@ -2,9 +2,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { desc, eq } from 'drizzle-orm';
 import type { BrainDb } from '../db/connection.js';
 import { approvals as approvalsTable, failures } from '../db/schema.js';
+import { agentForGoal, AGENTS, isAgent, type Agent } from '../services/agents.js';
 import type { Embedder } from '../services/embedder.js';
 import { listDecisions } from '../services/decisions.js';
-import { createGoal, getGoal, listGoals, listRequirements, openMaterialQuestions } from '../services/goals.js';
+import { createGoal, getGoal, listGoals, listRequirements, openMaterialQuestions, setWorkerAgent } from '../services/goals.js';
 import { hybridSearch } from '../services/hybrid-search.js';
 import { buildIntakeReport } from '../services/intake.js';
 import { getProject, listProjects } from '../services/projects.js';
@@ -20,6 +21,7 @@ export interface ApiContext {
   db: BrainDb; workers: WorkerControl; embedder: () => Embedder; defaultCwd: string;
   announce(goalId: string): void;
   auditDir: string;
+  defaultAgent: Agent;
 }
 
 class HttpError extends Error { constructor(public status: number, msg: string) { super(msg); } }
@@ -59,12 +61,12 @@ export function goalSummaries(db: BrainDb) {
       criteria: { passed: crit.filter(r => r.status === 'PASSED').length, total: crit.length },
       openQuestions: TERMINAL.includes(g.status) ? 0 : openMaterialQuestions(db, g.id).length,
       pendingApprovals: pendingApprovals(db, g.id).length,
-      run: run ? { id: run.id, status: run.status, cwd: run.cwd } : null,
+      run: run ? { id: run.id, status: run.status, cwd: run.cwd, agent: run.agent } : null,
     };
   });
 }
 
-export function goalDetail(db: BrainDb, id: string) {
+export function goalDetail(db: BrainDb, id: string, defaultAgent: Agent = 'claude') {
   const goal = goalOr404(db, id);
   const questions = listQuestions(db, id);
   const decisions = listDecisions(db, { goalId: id });
@@ -91,7 +93,7 @@ export function goalDetail(db: BrainDb, id: string) {
   ];
   t.sort((a, b) => a.ts.localeCompare(b.ts));
   return {
-    goal, project: goalProject(db, id), requirements: listRequirements(db, id), questions, approvals, decisions, failures: fails,
+    goal, agent: agentForGoal(goal, defaultAgent), project: goalProject(db, id), requirements: listRequirements(db, id), questions, approvals, decisions, failures: fails,
     verifications, runs, events, timeline: t,
     openQuestions: TERMINAL.includes(goal.status) ? [] : openMaterialQuestions(db, id).map(q => q.id),
   };
@@ -129,6 +131,7 @@ export async function handleApi(ctx: ApiContext, req: IncomingMessage, res: Serv
       send(res, 200, rows); return true;
     }
     if (req.method === 'GET' && p === '/api/projects') { send(res, 200, listProjects(ctx.db)); return true; }
+    if (req.method === 'GET' && p === '/api/agents') { send(res, 200, { agents: AGENTS, defaultAgent: ctx.defaultAgent }); return true; }
     if (req.method === 'GET' && p === '/api/needs-you') { send(res, 200, needsYou(ctx.db)); return true; }
     if (req.method === 'GET' && p === '/api/night-audit') { send(res, 200, auditView(ctx.auditDir)); return true; }
     const f = m(/^\/api\/night-audit\/([\w.-]+)$/);
@@ -145,19 +148,20 @@ export async function handleApi(ctx: ApiContext, req: IncomingMessage, res: Serv
     if (req.method === 'GET' && g) {
       let id: string;
       try { id = decodeURIComponent(g[1]!); } catch { throw new HttpError(404, 'Goal not found'); }
-      send(res, 200, goalDetail(ctx.db, id)); return true;
+      send(res, 200, goalDetail(ctx.db, id, ctx.defaultAgent)); return true;
     }
     if (req.method === 'POST' && p === '/api/goals') {
       const b = await readJson(req);
       const title = str(b.title, 'title');
       const objective = str(b.objective, 'objective');
+      if (b.agent !== undefined && !isAgent(b.agent)) throw new HttpError(400, `agent must be one of: ${AGENTS.join(', ')}`);
       let cwd = ctx.defaultCwd;
       if (typeof b.projectId === 'string' && b.projectId) {
         const proj = listProjects(ctx.db).find(x => x.id === b.projectId);
         if (!proj) throw new HttpError(400, `Unknown project: ${b.projectId}`);
         if (proj.rootPath) cwd = resolveRoot(proj.rootPath);
       }
-      const goal = createGoal(ctx.db, { title, objective });
+      const goal = createGoal(ctx.db, { title, objective, workerAgent: b.agent });
       if (typeof b.projectId === 'string' && b.projectId) setGoalProject(ctx.db, goal.id, b.projectId);
       await buildIntakeReport(ctx.db, ctx.embedder(), goal.id);
       // The goal is already committed: a worker launch failure must not surface as a failed
@@ -202,6 +206,16 @@ export async function handleApi(ctx: ApiContext, req: IncomingMessage, res: Serv
       const project = setGoalProject(ctx.db, goal.id, b.projectId === '' ? null : b.projectId);
       ctx.announce(goal.id);
       send(res, 200, { goalId: goal.id, project }); return true;
+    }
+    g = m(/^\/api\/goals\/([^/]+)\/agent$/);
+    if (req.method === 'POST' && g) {
+      const b = await readJson(req);
+      const goal = goalOr404(ctx.db, g[1]!);
+      if (!isAgent(b.agent)) throw new HttpError(400, `agent must be one of: ${AGENTS.join(', ')}`);
+      if (activeRunForGoal(ctx.db, goal.id)) throw new HttpError(409, 'Stop the worker before you change the agent');
+      setWorkerAgent(ctx.db, goal.id, b.agent);
+      ctx.announce(goal.id);
+      send(res, 200, { goalId: goal.id, agent: b.agent }); return true;
     }
     g = m(/^\/api\/goals\/([^/]+)\/worker$/);
     if (req.method === 'POST' && g) {
