@@ -23,6 +23,7 @@
 
 <p align="center">
   <a href="#how-it-works">How it works</a> ·
+  <a href="#night-audit">Night Audit</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="#connect-your-agents">Connect agents</a> ·
@@ -44,9 +45,9 @@ You didn't have to remember the fix or which repo it was in.
 
 ## How it works
 
-1. **A session starts with context.** The [session hook](#wire-the-hooks) adds a snapshot of your active goal, knowledge and lessons. Entries for the active goal and current project come first.
-2. **Each prompt triggers a reminder.** The prompt hook asks the agent to search Central Brain before acting. The agent can pull in relevant details from any project.
-3. **The agent saves what it learns.** Facts, decisions and lessons it records become searchable from every connected project.
+1. **Remember.** Your agent saves a lesson once. Every connected project can use it.
+2. **Recall.** The [session hook](#wire-the-hooks) brings in context from your active goal and current project first. With each prompt, another hook reminds the agent to search across projects for details it needs.
+3. **Improve.** Optional [Night Audit](#night-audit) looks across Claude Code sessions for recurring problems, including ones nobody thought to record.
 
 Once the lesson above is saved, you can find it yourself with `brain context search "duplicate webhook"`.
 
@@ -61,7 +62,23 @@ New entries match by keyword right away. To find them by meaning too, run `brain
 - **Principles** guide agents in one project or across all of them.
 - **[Goals](#how-a-goal-flows)** preserve the agreed outcome and unfinished work. Closing a goal requires evidence unless you force it with a reason.
 
-Use [memory upkeep](#memory-upkeep) to find stale or duplicate entries. The optional [night audit](#night-audit) suggests improvements for you to review.
+Use [memory upkeep](#memory-upkeep) to find stale or duplicate entries.
+
+## Night Audit
+
+**What about the lessons nobody thought to save?**
+
+Imagine you and Claude Code spend ten minutes getting the checkout tests running. The test database was offline, so you started it yourself. Later that day, the same thing happens in a fresh session. Both times the tests pass in the end, so nobody records the setup problem.
+
+With Night Audit enabled, Claude reviews a redacted digest of your Claude Code sessions overnight. It looks for repeated corrections, recurring errors and manual work worth automating. Here's one proposal you might see in the morning.
+
+> **Start the test database from the checkout test script.**
+>
+> In both sessions, the first test run failed because the database was offline. You started it manually and waited for it to accept connections. Add those steps to the test script so the next session can run the suite with one command.
+
+Each report includes up to five proposals, with the conversations behind each one. **Approve** creates a draft goal. You decide when to start it. **Reject** hides the proposal.
+
+Night Audit is optional and currently reads Claude Code sessions only. [Preview what goes to Claude](#night-audit-setup) before scheduling a run.
 
 ## Architecture
 
@@ -69,10 +86,10 @@ Every connected project and agent shares one SQLite file, `~/.central-brain/brai
 Agents access it through the MCP server. You can use the CLI or open the optional [web UI](#web-ui-and-phone-access) to review their work.
 
 > **The database stays on your machine.** If your agent uses a hosted model, its provider sees any entries the agent includes in the model's context.
-> Optional workers use their agent's model provider. The [night audit](#night-audit) sends redacted conversation text to Claude, and phone notifications go to an ntfy server you choose.
+> Optional workers use their agent's model provider. [Night Audit](#night-audit) sends redacted conversation text to Claude, and phone notifications go to an ntfy server you choose.
 
 <p align="center">
-  <a href="docs/media/architecture.svg"><img src="docs/media/architecture.svg" width="640" alt="Architecture: agents use the hooks and the MCP server, and you use the CLI and the web UI. All four use the services, which read and write brain.db. The worker manager starts Claude Code or Codex sessions. The night audit sends redacted text to Claude. The web UI can send phone pushes."></a>
+  <a href="docs/media/architecture.svg"><img src="docs/media/architecture.svg" width="640" alt="Architecture: agents use the hooks and the MCP server, and you use the CLI and the web UI. All four use the services, which read and write brain.db. The worker manager starts Claude Code or Codex sessions. Night Audit sends redacted text to Claude. The web UI can send phone pushes."></a>
 </p>
 
 | Part | What it does | Source |
@@ -83,7 +100,7 @@ Agents access it through the MCP server. You can use the CLI or open the optiona
 | **Web UI** | Shows goals, approvals and chat. It sees changes from every agent, because it checks the database each second. | `src/web/`, `web/` |
 | **Services** | Hold the rules: the goal contract, evidence, memory, search and projects. | `src/services/` |
 | **Worker manager** | Runs inside the web UI process. It starts one Claude Code or Codex session for a goal and records its activity. | `src/workers/` |
-| **Night audit** | Reads your Claude Code conversations and saves proposals. launchd starts it. | `src/night-audit/` |
+| **Night Audit** | Reads your Claude Code conversations and saves proposals. launchd starts it. | `src/night-audit/` |
 | **Database** | One SQLite file with full-text indexes and embeddings. | `src/db/`, `drizzle/` |
 
 The full design is in [ARCHITECTURE.md](ARCHITECTURE.md), and the agent operating rules are in [CLAUDE.md](CLAUDE.md).
@@ -96,7 +113,7 @@ The full design is in [ARCHITECTURE.md](ARCHITECTURE.md), and the agent operatin
 - An agent that supports MCP: Claude Code, Codex or another.
 - `jq` and `sqlite3` on `PATH`. The prompt hook uses them.
 - For workers in the web UI: Claude Code, Codex or both.
-- For the night audit: Claude Code.
+- For Night Audit: Claude Code.
 - For the background agents: macOS, because they use launchd.
 
 ### Install
@@ -310,7 +327,7 @@ Open `brain ui` when you want to inspect evidence, review a decision or see what
 | **Goals** | See every goal by state: Needs you, Running, Stuck, No worker, Done, Failed or Cancelled. A wide screen shows a map, where each goal is a line with one point for each success criterion. A phone shows a board of tiles with the criteria count. |
 | **Needs you** | Allow or deny a worker's request, with a note if you want. Accept the recommended answer to a question, or write your own. |
 | **Goal** | Read the contract, the evidence for each criterion and the activity. Start or stop the worker, and [chat with it](#chat-with-a-worker). |
-| **Night audit** | Approve or reject the proposals of the [night audit](#night-audit). |
+| **Night audit** | Approve or reject the proposals of [Night Audit](#night-audit). |
 | **New goal** | Create a goal, and choose its project and its worker. |
 
 ### Screen tour
@@ -430,9 +447,9 @@ The thread shows your messages as "You", the full text replies as "Worker", and 
 
 Your messages and worker replies render basic markdown: bold, italic, inline code, code blocks, bullet and numbered lists, links, and headings (as bold lines). Pipe tables stay as monospace text. Only `http`, `https` and `mailto` links are clickable, and they open in a new tab. All message text is HTML-escaped first, so a message cannot inject markup. Brain stores the original text unchanged. When a message cannot reach the worker (the process is gone, or it is still shutting down), the UI shows the error and Brain stores nothing.
 
-## Night audit
+## Night Audit setup
 
-The night audit looks for work that you repeat and errors that come back. It reads your Claude Code conversations in `~/.claude/projects`, not your Codex conversations.
+Night Audit reads Claude Code conversations from `~/.claude/projects`. You can run it once or schedule it on macOS.
 
 1. At 01:00, launchd starts the audit. If the Mac sleeps then, the audit runs when it wakes.
 2. The audit collects the conversations since the last good run: 24 hours for the first run, and 7 days at most.
@@ -450,7 +467,7 @@ brain night-audit install-agent     # run it each night at 01:00
 
 The scheduled run also sends one [phone push](#phone-pushes-ntfy) with the result, if you set up ntfy. ntfy holds it until 07:00. For a manual run, add `--push`.
 
-`brain night-audit` and `brain audit` are different. The night audit reads conversations and proposes work. [`brain audit`](#memory-upkeep) checks the entries in Brain's memory, and it sends nothing out.
+`brain night-audit` and `brain audit` are different. Night Audit reads conversations and proposes work. [`brain audit`](#memory-upkeep) checks the entries in Brain's memory, and it sends nothing out.
 
 ## Command reference
 
@@ -526,7 +543,7 @@ The code is organised as follows:
 - `src/services/`: one module per concern.
 - `src/services/contract-rules.ts`: every gate rule, as pure functions.
 - `src/workers/`: the Claude Code and Codex workers.
-- `src/night-audit/`: the night audit.
+- `src/night-audit/`: Night Audit.
 - `web/`: the web UI, with no framework and no build step.
 - `src/cli/` and `src/mcp/`: thin wrappers over the services.
 - `drizzle/`: migrations. They must be additive.
