@@ -22,17 +22,20 @@
 </p>
 
 <p align="center">
+  <a href="#features">Features</a> ·
   <a href="#screen-tour">Screen tour</a> ·
-  <a href="#evidence-by-default">Evidence</a> ·
+  <a href="#architecture">Architecture</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="#connect-your-agents">Connect agents</a> ·
   <a href="#how-a-goal-flows">Goal flow</a> ·
-  <a href="#command-reference">Commands</a> ·
+  <a href="#memory-upkeep">Memory upkeep</a> ·
   <a href="#web-ui-and-phone-access">Web UI &amp; phone</a> ·
   <a href="#night-audit">Night audit</a> ·
+  <a href="#command-reference">Commands</a> ·
+  <a href="#configuration">Configuration</a> ·
   <a href="#data-and-safety">Data &amp; safety</a> ·
   <a href="#development">Development</a> ·
-  <a href="ARCHITECTURE.md">Architecture</a>
+  <a href="#contributing">Contributing</a>
 </p>
 
 <p align="center">
@@ -52,7 +55,7 @@ A web UI shows every goal and runs workers for them. The agent that creates a go
 > workers use the model provider of their agent, the [night audit](#night-audit) sends redacted conversation text to Claude,
 > and phone pushes go to an ntfy server that you choose.
 
-## Evidence by default
+## Features
 
 Brain adds its own checks between "I think it works" and "done":
 
@@ -86,9 +89,40 @@ Brain adds its own checks between "I think it works" and "done":
 *Screenshots show the real web UI with a demo database and a scripted worker.
 Select any screenshot to open it full size.*
 
+## Architecture
+
+Agents and people reach Brain in different ways, but all of them use the same services and the same database.
+So a rule, such as "no goal closes without evidence", is the same for each agent and for you.
+
+<p align="center">
+  <a href="docs/media/architecture.svg"><img src="docs/media/architecture.svg" width="640" alt="Architecture: agents use the hooks and the MCP server, and you use the CLI and the web UI. All four use the services, which read and write brain.db. The worker manager starts Claude Code or Codex sessions. The night audit sends redacted text to Claude. The web UI can send phone pushes."></a>
+</p>
+
+| Part | What it does | Source |
+|---|---|---|
+| **Hooks** | Add Brain context and reminders to a session. The session start hook calls the CLI, and the prompt hook reads the active goal from the database. | `hooks/` |
+| **MCP server** | Gives agents the `brain_*` tools over stdio. Each client starts its own copy. | `src/mcp/` |
+| **CLI** | Gives you and your scripts the same operations as `brain` commands. | `src/cli/` |
+| **Web UI** | Shows goals, approvals and chat. It sees changes from every agent, because it checks the database each second. | `src/web/`, `web/` |
+| **Services** | Hold the rules: the goal contract, evidence, memory, search and projects. | `src/services/` |
+| **Worker manager** | Runs inside the web UI process. It starts one Claude Code or Codex session for a goal and records its activity. | `src/workers/` |
+| **Night audit** | Reads your Claude Code conversations and saves proposals. launchd starts it. | `src/night-audit/` |
+| **Database** | One SQLite file with full-text indexes and embeddings. | `src/db/`, `drizzle/` |
+
+The full design is in [ARCHITECTURE.md](ARCHITECTURE.md), and the agent operating rules are in [CLAUDE.md](CLAUDE.md).
+
 ## Quickstart
 
-Requirements: Node.js 20+, an agent that supports MCP (Claude Code, Codex or another), and `jq` and `sqlite3` on `PATH` (used by the prompt hook). To run workers from the web UI, you need Claude Code, Codex or both. The night audit needs Claude Code. The background agents use launchd, so they need macOS.
+### Requirements
+
+- Node.js 20+.
+- An agent that supports MCP: Claude Code, Codex or another.
+- `jq` and `sqlite3` on `PATH`. The prompt hook uses them.
+- For workers in the web UI: Claude Code, Codex or both.
+- For the night audit: Claude Code.
+- For the background agents: macOS, because they use launchd.
+
+### Install
 
 ```bash
 git clone https://github.com/localhost-anon/central-brain.git ~/Projects/central-brain
@@ -104,8 +138,6 @@ The hook scripts assume the repo lives at `~/Projects/central-brain`. If you clo
 Next, [connect your agents](#connect-your-agents).
 
 Optionally, register your projects with `brain project scan ~/Projects`, and run `brain embed reindex` to enable semantic search. The first run downloads a small embedding model to `~/.central-brain/models`.
-
-The full design is in [ARCHITECTURE.md](ARCHITECTURE.md), and the agent operating rules are in [CLAUDE.md](CLAUDE.md).
 
 ## Connect your agents
 
@@ -277,7 +309,11 @@ Principles are durable rules stored as knowledge with category `principle`, scop
 
 Goals locked before these rules shipped stay on `rules_version 0` and keep the original, simpler completion check. Every goal locked afterwards gets `rules_version 1`.
 
-### Memory upkeep
+### Stale goals
+
+Open goals with no activity for `BRAIN_STALE_DAYS` (default 7) are skipped by `brain goal current` and listed at session start. Close them with `goal complete`, or retire them with `brain goal cancel <id> <reason>`.
+
+## Memory upkeep
 
 | What | How it works |
 | --- | --- |
@@ -287,40 +323,6 @@ Goals locked before these rules shipped stay on `rules_version 0` and keep the o
 | `brain learning retire` | Hides a learning from search and session context. `brain learning restore` undoes it. |
 
 Approve each entry before you retire or invalidate it.
-
-### Stale goals
-
-Open goals with no activity for `BRAIN_STALE_DAYS` (default 7) are skipped by `brain goal current` and listed at session start. Close them with `goal complete`, or retire them with `brain goal cancel <id> <reason>`.
-
-## Command reference
-
-`brain <group> --help` shows every option. Every command prints JSON.
-
-| Group | Commands |
-|---|---|
-| Setup | `init`, `migrate` (snapshot, then apply pending migrations), `backup` (to `~/.central-brain/backups/`) |
-| `goal` | `create`, `list`, `show`, `current`, `intake`, `set --risk/--autonomy`, `lock [--force --reason]`, `start`, `block`, `converge`, `complete [--force --reason]`, `cancel`, `resume`, `link-project`, `set-project <id> <project\|none>` |
-| `goal requirement` | `add <goalId> <text> --type <type> [--verify <method>] [--coverage <category>]`, `status` |
-| `goal question` | `add [--detail] [--recommended <answer>]`, `answer [--as <type> --verify --coverage]`, `dismiss`, `list [--open]` |
-| `principle` | `ack <goalId> <knowledgeId> honoured\|exception <note>` |
-| `work` | `create <goalId> <title> [--serves <ids>] [--depends-on …]`, `update --status`, `list`, `ready` |
-| `verify` | `add [--verdict verified\|partial\|failed] [--type] [--actual]`, `goal <goalId>` (verification state) |
-| `failure` | `add`, `search`, `show`, `solution <id> <fix> --verdict … --reproduction …`, `resolve <id> <reason>` |
-| `decision` | `add`, `list` |
-| `observe` | `observe <text> [-g <goalId>]` |
-| `approval` | `add`, `resolve` (gates for irreversible actions) |
-| `knowledge` | `add`, `search`, `verify`, `invalidate`, `supersede` |
-| `learning` | `add`, `search`, `useful`, `retire` (hide from search and session context), `restore` |
-| `audit` | `audit [--stale-days 60] [--limit 20]`: read-only report of stale, near-duplicate, never-used and badly scoped memory |
-| `night-audit` | `run [--hours <n>] [--model <name>] [--push] [--dry-run]`, `list`, `install-agent [--dry-run]`, `uninstall-agent`, `agent-status` |
-| `project` / `repo` | `project add\|list\|show\|scan\|infer-goals`, `repo add\|list` |
-| `context` | `get [--current] [--budget N]`, `search <query>` |
-| `embed` | `reindex` (local ONNX embeddings; all searches are hybrid FTS + vector) |
-| `import` | `claude-mem` (one-time, idempotent) |
-| `model` | `recommend` (model tier for a goal); `bin/brain-claude` launches Claude Code with it |
-| `ui` | `ui [--host --port --allow-ip]`, `ui install-agent [--dry-run]`, `ui uninstall-agent`, `ui agent-status` |
-
-The MCP server exposes the same operations as `brain_*` tools. Examples include `brain_goal_intake`, `brain_goal_converge`, `brain_principle_ack`, `brain_audit` and `brain_failure_solution_add`. Their descriptions carry the rules above, so sessions learn them from the tool list.
 
 ## Web UI and phone access
 
@@ -449,6 +451,59 @@ The scheduled run also sends one [phone push](#phone-pushes-ntfy) with the resul
 
 `brain night-audit` and `brain audit` are different. The night audit reads conversations and proposes work. [`brain audit`](#memory-upkeep) checks the entries in Brain's memory, and it sends nothing out.
 
+## Command reference
+
+`brain <group> --help` shows every option. Every command prints JSON.
+
+| Group | Commands |
+|---|---|
+| Setup | `init`, `migrate` (snapshot, then apply pending migrations), `backup` (to `~/.central-brain/backups/`) |
+| `goal` | `create`, `list`, `show`, `current`, `intake`, `set --risk/--autonomy`, `lock [--force --reason]`, `start`, `block`, `converge`, `complete [--force --reason]`, `cancel`, `resume`, `link-project`, `set-project <id> <project\|none>` |
+| `goal requirement` | `add <goalId> <text> --type <type> [--verify <method>] [--coverage <category>]`, `status` |
+| `goal question` | `add [--detail] [--recommended <answer>]`, `answer [--as <type> --verify --coverage]`, `dismiss`, `list [--open]` |
+| `principle` | `ack <goalId> <knowledgeId> honoured\|exception <note>` |
+| `work` | `create <goalId> <title> [--serves <ids>] [--depends-on …]`, `update --status`, `list`, `ready` |
+| `verify` | `add [--verdict verified\|partial\|failed] [--type] [--actual]`, `goal <goalId>` (verification state) |
+| `failure` | `add`, `search`, `show`, `solution <id> <fix> --verdict … --reproduction …`, `resolve <id> <reason>` |
+| `decision` | `add`, `list` |
+| `observe` | `observe <text> [-g <goalId>]` |
+| `approval` | `add`, `resolve` (gates for irreversible actions) |
+| `knowledge` | `add`, `search`, `verify`, `invalidate`, `supersede` |
+| `learning` | `add`, `search`, `useful`, `retire` (hide from search and session context), `restore` |
+| `audit` | `audit [--stale-days 60] [--limit 20]`: read-only report of stale, near-duplicate, never-used and badly scoped memory |
+| `night-audit` | `run [--hours <n>] [--model <name>] [--push] [--dry-run]`, `list`, `install-agent [--dry-run]`, `uninstall-agent`, `agent-status` |
+| `project` / `repo` | `project add\|list\|show\|scan\|infer-goals`, `repo add\|list` |
+| `context` | `get [--current] [--budget N]`, `search <query>` |
+| `embed` | `reindex` (local ONNX embeddings; all searches are hybrid FTS + vector) |
+| `import` | `claude-mem` (one-time, idempotent) |
+| `model` | `recommend` (model tier for a goal); `bin/brain-claude` launches Claude Code with it |
+| `ui` | `ui [--host --port --allow-ip]`, `ui install-agent [--dry-run]`, `ui uninstall-agent`, `ui agent-status` |
+
+The MCP server exposes the same operations as `brain_*` tools. Examples include `brain_goal_intake`, `brain_goal_converge`, `brain_principle_ack`, `brain_audit` and `brain_failure_solution_add`. Their descriptions carry the rules above, so sessions learn them from the tool list.
+
+## Configuration
+
+Brain works without a configuration file. Use these settings to change a default.
+
+| Environment variable | What it sets | Default |
+|---|---|---|
+| `BRAIN_DB` | The database file | `~/.central-brain/brain.db` |
+| `BRAIN_STALE_DAYS` | Days without activity before an open goal is stale | `7` |
+| `BRAIN_UI_PORT` | The port of the web UI | `4410` |
+| `BRAIN_UI_HOST` | The second address of the web UI, or `none` | See [Addresses](#addresses) |
+| `BRAIN_UI_ALLOW_IPS` | The addresses that can connect, with commas between them | See [Source-IP allowlist](#source-ip-allowlist) |
+
+Two optional files are in `~/.central-brain`:
+
+| File | Key | What it sets | Default |
+|---|---|---|---|
+| `config.json` | `defaultAgent` | The worker for a goal with no known creator: `"claude"` or `"codex"` | `"claude"` |
+| `config.json` | `maxWorkers` | How many workers can run at the same time | `2` |
+| `config.json` | `modelMap` | The model that `brain model recommend` gives for each complexity | Built in |
+| `ntfy.json` | `url`, `topic`, `token`, `uiUrl` | [Phone pushes](#phone-pushes-ntfy) | Off |
+
+Restart the web UI after you change a file.
+
 ## Data and safety
 
 - **Location.** The database is at `~/.central-brain/brain.db`. Override it with `BRAIN_DB`. The database never lives in the repo.
@@ -477,7 +532,7 @@ The code is organised as follows:
 
 ## Contributing
 
-`main` is protected. All changes, including the owner's, go through a pull request, and every PR needs the code owner's approval before it merges. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Open a branch, keep `npm test` and `npx tsc --noEmit` green, and describe the outcome in the PR.
+`main` is protected. All changes, including the owner's, go through a pull request. The build, the tests and the secret scan must pass before it merges. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Open a branch, keep `npm test` and `npx tsc --noEmit` green, and describe the outcome in the PR.
 
 Report security problems as [SECURITY.md](SECURITY.md) describes, not in a public issue.
 

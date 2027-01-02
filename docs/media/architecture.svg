@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 752" width="640" height="752" role="img" aria-labelledby="title desc">
+  <title id="title">Central Brain architecture</title>
+  <desc id="desc">Agents use the hooks and the MCP server. You use the CLI and the web UI. All four use the services, which read and write brain.db. The worker manager starts Claude Code or Codex sessions. The night audit sends redacted text to Claude. The web UI can send phone pushes.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .t { font-size: 19px; font-weight: 700; fill: #fff; }
+    .s { font-size: 15px; fill: #c9d5ee; }
+    .k { font-size: 14px; font-weight: 600; fill: #8fb4ff; }
+    .dk { fill: #0d1b3e; }
+    .b { fill: #1a2c5b; stroke: #5f7fc0; stroke-width: 1.5; }
+    .c { fill: #13234c; stroke: #8fb4ff; stroke-width: 1.5; }
+    .svc { fill: #e8edf5; }
+    .db { fill: #ffcf1a; stroke: #0d1b3e; stroke-width: 1.5; }
+    .l, .d { fill: none; stroke: #c9d5ee; stroke-width: 2; marker-end: url(#a); }
+    .d { stroke: #ffcf1a; stroke-dasharray: 6 5; marker-end: url(#y); }
+    .m, .f { opacity: 0; }
+    .a { fill: #6fd3ff; }
+    .u { fill: #7be495; }
+    .w { fill: #ff9ecb; }
+    .o { fill: #ffcf1a; }
+    .f { fill: #fff; }
+    @media (prefers-reduced-motion: reduce) { .m, .f { animation: none !important; } }
+    @keyframes r0{0.00%{transform:translate(0px,0px);opacity:1}2.00%{transform:translate(0px,38px);opacity:1}24.10%{transform:translate(0px,138px);opacity:1}27.89%{transform:translate(0px,210px);opacity:1}37.61%{transform:translate(0px,254px);opacity:1}39.82%{transform:translate(0px,296px);opacity:1}43.57%{transform:translate(71px,296px);opacity:1}45.78%{transform:translate(71px,338px);opacity:1}57.27%{transform:translate(71px,390px);opacity:1}59.27%{transform:translate(71px,428px);opacity:1}59.28%,100%{transform:translate(71px,428px);opacity:0}}
+    @keyframes f0{0%,57.21%{opacity:0}59.27%{opacity:.65}69.54%,100%{opacity:0}}
+    @keyframes r1{0.00%{transform:translate(0px,0px);opacity:1}1.23%{transform:translate(0px,38px);opacity:1}14.78%{transform:translate(0px,138px);opacity:1}17.11%{transform:translate(0px,210px);opacity:1}23.07%{transform:translate(0px,254px);opacity:1}24.43%{transform:translate(0px,296px);opacity:1}26.72%{transform:translate(71px,296px);opacity:1}28.08%{transform:translate(71px,338px);opacity:1}35.13%{transform:translate(71px,390px);opacity:1}36.36%{transform:translate(71px,428px);opacity:1}36.37%,100%{transform:translate(71px,428px);opacity:0}}
+    @keyframes f1{0%,35.10%{opacity:0}36.36%{opacity:.65}42.66%,100%{opacity:0}}
+    @keyframes r2{0.00%{transform:translate(0px,0px);opacity:1}0.84%{transform:translate(0px,38px);opacity:1}10.17%{transform:translate(0px,138px);opacity:1}11.77%{transform:translate(0px,210px);opacity:1}15.87%{transform:translate(0px,254px);opacity:1}16.80%{transform:translate(0px,296px);opacity:1}18.38%{transform:translate(71px,296px);opacity:1}19.32%{transform:translate(71px,338px);opacity:1}24.16%{transform:translate(71px,390px);opacity:1}25.01%{transform:translate(71px,428px);opacity:1}25.02%,100%{transform:translate(71px,428px);opacity:0}}
+    @keyframes f2{0%,24.14%{opacity:0}25.01%{opacity:.65}29.34%,100%{opacity:0}}
+    @keyframes r3{0.00%{transform:translate(0px,0px);opacity:1}1.07%{transform:translate(0px,38px);opacity:1}12.84%{transform:translate(0px,138px);opacity:1}14.86%{transform:translate(0px,210px);opacity:1}20.04%{transform:translate(0px,254px);opacity:1}21.22%{transform:translate(0px,296px);opacity:1}27.20%{transform:translate(213px,296px);opacity:1}28.38%{transform:translate(213px,338px);opacity:1}34.50%{transform:translate(213px,390px);opacity:1}35.57%{transform:translate(213px,428px);opacity:1}35.58%,100%{transform:translate(213px,428px);opacity:0}}
+    @keyframes f3{0%,34.47%{opacity:0}35.57%{opacity:.65}41.04%,100%{opacity:0}}
+    @keyframes r4{0.00%{transform:translate(0px,0px);opacity:1}0.77%{transform:translate(0px,38px);opacity:1}9.21%{transform:translate(0px,138px);opacity:1}10.66%{transform:translate(0px,210px);opacity:1}14.38%{transform:translate(0px,254px);opacity:1}15.22%{transform:translate(0px,296px);opacity:1}19.51%{transform:translate(213px,296px);opacity:1}20.36%{transform:translate(213px,338px);opacity:1}24.75%{transform:translate(213px,390px);opacity:1}25.51%{transform:translate(213px,428px);opacity:1}25.52%,100%{transform:translate(213px,428px);opacity:0}}
+    @keyframes f4{0%,24.73%{opacity:0}25.51%{opacity:.65}29.44%,100%{opacity:0}}
+    @keyframes r5{0.00%{transform:translate(0px,0px);opacity:1}0.97%{transform:translate(0px,38px);opacity:1}11.65%{transform:translate(0px,138px);opacity:1}13.48%{transform:translate(0px,210px);opacity:1}18.18%{transform:translate(0px,254px);opacity:1}19.25%{transform:translate(0px,296px);opacity:1}21.06%{transform:translate(-71px,296px);opacity:1}22.13%{transform:translate(-71px,338px);opacity:1}27.69%{transform:translate(-71px,390px);opacity:1}28.65%{transform:translate(-71px,428px);opacity:1}28.66%,100%{transform:translate(-71px,428px);opacity:0}}
+    @keyframes f5{0%,27.66%{opacity:0}28.65%{opacity:.65}33.62%,100%{opacity:0}}
+    @keyframes r6{0.00%{transform:translate(0px,0px);opacity:1}1.51%{transform:translate(0px,38px);opacity:1}18.13%{transform:translate(0px,138px);opacity:1}19.56%{transform:translate(0px,174px);opacity:1}20.36%{transform:translate(20px,174px);opacity:1}21.78%{transform:translate(20px,210px);opacity:1}29.10%{transform:translate(20px,254px);opacity:1}30.76%{transform:translate(20px,296px);opacity:1}39.21%{transform:translate(-193px,296px);opacity:1}40.88%{transform:translate(-193px,338px);opacity:1}49.52%{transform:translate(-193px,390px);opacity:1}51.03%{transform:translate(-193px,428px);opacity:1}51.04%,100%{transform:translate(-193px,428px);opacity:0}}
+    @keyframes f6{0%,49.48%{opacity:0}51.03%{opacity:.65}58.76%,100%{opacity:0}}
+    @keyframes r7{0.00%{transform:translate(0px,0px);opacity:1}0.69%{transform:translate(0px,38px);opacity:1}8.34%{transform:translate(0px,138px);opacity:1}8.99%{transform:translate(0px,174px);opacity:1}9.36%{transform:translate(20px,174px);opacity:1}10.01%{transform:translate(20px,210px);opacity:1}13.38%{transform:translate(20px,254px);opacity:1}14.14%{transform:translate(20px,296px);opacity:1}18.03%{transform:translate(-193px,296px);opacity:1}18.79%{transform:translate(-193px,338px);opacity:1}22.77%{transform:translate(-193px,390px);opacity:1}23.46%{transform:translate(-193px,428px);opacity:1}23.47%,100%{transform:translate(-193px,428px);opacity:0}}
+    @keyframes f7{0%,22.75%{opacity:0}23.46%{opacity:.65}27.01%,100%{opacity:0}}
+    @keyframes r8{0.00%{transform:translate(0px,0px);opacity:1}1.82%{transform:translate(0px,-42px);opacity:1}11.24%{transform:translate(0px,-94px);opacity:1}13.05%{transform:translate(0px,-136px);opacity:1}21.39%{transform:translate(193px,-136px);opacity:1}23.21%{transform:translate(193px,-94px);opacity:1}32.63%{transform:translate(193px,-42px);opacity:1}34.28%{transform:translate(193px,-4px);opacity:1}34.29%,100%{transform:translate(193px,-4px);opacity:0}}
+    @keyframes f8{0%,32.59%{opacity:0}34.28%{opacity:.65}42.70%,100%{opacity:0}}
+    @keyframes r9{0.00%{transform:translate(0px,0px);opacity:1}1.13%{transform:translate(0px,-42px);opacity:1}6.99%{transform:translate(0px,-94px);opacity:1}8.12%{transform:translate(0px,-136px);opacity:1}13.32%{transform:translate(193px,-136px);opacity:1}14.44%{transform:translate(193px,-94px);opacity:1}20.31%{transform:translate(193px,-42px);opacity:1}21.33%{transform:translate(193px,-4px);opacity:1}21.34%,100%{transform:translate(193px,-4px);opacity:0}}
+    @keyframes f9{0%,20.28%{opacity:0}21.33%{opacity:.65}26.58%,100%{opacity:0}}
+    @keyframes r10{0.00%{transform:translate(0px,0px);opacity:1}0.89%{transform:translate(0px,42px);opacity:1}8.02%{transform:translate(0px,122px);opacity:1}8.83%{transform:translate(0px,160px);opacity:1}8.84%,100%{transform:translate(0px,160px);opacity:0}}
+    @keyframes r11{0.00%{transform:translate(0px,0px);opacity:1}0.80%{transform:translate(0px,-42px);opacity:1}4.93%{transform:translate(0px,-94px);opacity:1}5.72%{transform:translate(0px,-136px);opacity:1}9.38%{transform:translate(-193px,-136px);opacity:1}10.18%{transform:translate(-193px,-94px);opacity:1}14.31%{transform:translate(-193px,-42px);opacity:1}15.03%{transform:translate(-193px,-4px);opacity:1}15.04%,100%{transform:translate(-193px,-4px);opacity:0}}
+    @keyframes f11{0%,14.29%{opacity:0}15.03%{opacity:.65}18.72%,100%{opacity:0}}
+    @keyframes r12{0.00%{transform:translate(0px,0px);opacity:1}0.72%{transform:translate(0px,42px);opacity:1}6.51%{transform:translate(0px,122px);opacity:1}7.17%{transform:translate(0px,160px);opacity:1}7.18%,100%{transform:translate(0px,160px);opacity:0}}
+    @keyframes r13{0.00%{transform:translate(0px,0px);opacity:1}1.09%{transform:translate(0px,-36px);opacity:1}13.79%{transform:translate(0px,-136px);opacity:1}14.94%{transform:translate(0px,-174px);opacity:1}14.95%,100%{transform:translate(0px,-174px);opacity:0}}
+    @keyframes r14{0.00%{transform:translate(0px,0px);opacity:1}0.61%{transform:translate(0px,38px);opacity:1}7.36%{transform:translate(0px,138px);opacity:1}8.52%{transform:translate(0px,210px);opacity:1}11.49%{transform:translate(0px,254px);opacity:1}12.16%{transform:translate(0px,296px);opacity:1}15.59%{transform:translate(213px,296px);opacity:1}16.27%{transform:translate(213px,338px);opacity:1}19.78%{transform:translate(213px,390px);opacity:1}20.39%{transform:translate(213px,428px);opacity:1}20.40%,100%{transform:translate(213px,428px);opacity:0}}
+    @keyframes f14{0%,19.76%{opacity:0}20.39%{opacity:.65}23.53%,100%{opacity:0}}
+    @keyframes r15{0.00%{transform:translate(0px,0px);opacity:1}0.67%{transform:translate(0px,38px);opacity:1}8.11%{transform:translate(0px,138px);opacity:1}9.38%{transform:translate(0px,210px);opacity:1}12.65%{transform:translate(0px,254px);opacity:1}13.40%{transform:translate(0px,296px);opacity:1}14.66%{transform:translate(71px,296px);opacity:1}15.40%{transform:translate(71px,338px);opacity:1}19.27%{transform:translate(71px,390px);opacity:1}19.94%{transform:translate(71px,428px);opacity:1}19.95%,100%{transform:translate(71px,428px);opacity:0}}
+    @keyframes f15{0%,19.25%{opacity:0}19.94%{opacity:.65}23.39%,100%{opacity:0}}
+    @keyframes r16{0.00%{transform:translate(0px,0px);opacity:1}0.73%{transform:translate(0px,38px);opacity:1}8.84%{transform:translate(0px,138px);opacity:1}10.23%{transform:translate(0px,210px);opacity:1}13.80%{transform:translate(0px,254px);opacity:1}14.61%{transform:translate(0px,296px);opacity:1}15.98%{transform:translate(-71px,296px);opacity:1}16.79%{transform:translate(-71px,338px);opacity:1}21.01%{transform:translate(-71px,390px);opacity:1}21.74%{transform:translate(-71px,428px);opacity:1}21.75%,100%{transform:translate(-71px,428px);opacity:0}}
+    @keyframes f16{0%,20.99%{opacity:0}21.74%{opacity:.65}25.51%,100%{opacity:0}}
+    @keyframes r17{0.00%{transform:translate(0px,0px);opacity:1}0.90%{transform:translate(0px,38px);opacity:1}10.79%{transform:translate(0px,138px);opacity:1}11.64%{transform:translate(0px,174px);opacity:1}12.11%{transform:translate(20px,174px);opacity:1}12.96%{transform:translate(20px,210px);opacity:1}17.32%{transform:translate(20px,254px);opacity:1}18.31%{transform:translate(20px,296px);opacity:1}23.33%{transform:translate(-193px,296px);opacity:1}24.32%{transform:translate(-193px,338px);opacity:1}29.47%{transform:translate(-193px,390px);opacity:1}30.37%{transform:translate(-193px,428px);opacity:1}30.38%,100%{transform:translate(-193px,428px);opacity:0}}
+    @keyframes f17{0%,29.45%{opacity:0}30.37%{opacity:.65}34.97%,100%{opacity:0}}
+    @keyframes r18{0.00%{transform:translate(0px,0px);opacity:1}1.43%{transform:translate(0px,42px);opacity:1}12.85%{transform:translate(0px,122px);opacity:1}14.14%{transform:translate(0px,160px);opacity:1}14.15%,100%{transform:translate(0px,160px);opacity:0}}
+    @keyframes r19{0.00%{transform:translate(0px,0px);opacity:1}0.90%{transform:translate(0px,42px);opacity:1}8.11%{transform:translate(0px,122px);opacity:1}8.93%{transform:translate(0px,160px);opacity:1}8.94%,100%{transform:translate(0px,160px);opacity:0}}
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c9d5ee"/></marker>
+    <marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffcf1a"/></marker>
+  </defs>
+  <rect width="640" height="752" rx="18" fill="#0d1b3e"/>
+  <rect class="c" x="24" y="178" width="592" height="392" rx="16"/>
+  <path class="l" d="M107 100L107 198"/>
+  <path class="l" d="M249 100L249 198"/>
+  <path class="l" d="M391 100L391 198"/>
+  <path class="l" d="M513 100L513 198"/>
+  <path class="d" d="M557 200L557 102"/>
+  <path class="l" d="M107 272L107 314"/>
+  <path class="l" d="M249 272L249 314"/>
+  <path class="l" d="M391 272L391 314"/>
+  <path class="l" d="M533 272L533 314"/>
+  <path class="l" d="M127 450L127 402"/>
+  <path class="l" d="M513 450L513 402"/>
+  <path class="l" d="M320 400L320 446"/>
+  <path class="l" d="M127 536L127 614"/>
+  <path class="d" d="M513 536L513 614"/>
+  <path class="d" style="marker-end:none" d="M24 724H64"/>
+  <circle class="m a" cx="249" cy="62" r="6.5" style="animation:r0 7.3s linear -6.3s infinite"/>
+  <circle class="m a" cx="249" cy="62" r="6.5" style="animation:r1 11.9s linear -3.7s infinite"/>
+  <circle class="m a" cx="249" cy="62" r="6.5" style="animation:r2 17.3s linear -4.2s infinite"/>
+  <circle class="m a" cx="107" cy="62" r="6.5" style="animation:r3 13.7s linear -10.3s infinite"/>
+  <circle class="m a" cx="107" cy="62" r="6.5" style="animation:r4 19.1s linear -4.1s infinite"/>
+  <circle class="m u" cx="391" cy="62" r="6.5" style="animation:r5 15.1s linear -9.8s infinite"/>
+  <circle class="m u" cx="513" cy="62" r="6.5" style="animation:r6 9.7s linear -9.5s infinite"/>
+  <circle class="m u" cx="513" cy="62" r="6.5" style="animation:r7 21.1s linear -9.7s infinite"/>
+  <circle class="m w" cx="127" cy="494" r="6.5" style="animation:r8 8.9s linear -6.6s infinite"/>
+  <circle class="m w" cx="127" cy="494" r="6.5" style="animation:r9 14.3s linear -4.7s infinite"/>
+  <circle class="m w" cx="127" cy="494" r="6.5" style="animation:r10 18.1s linear -12.0s infinite"/>
+  <circle class="m w" cx="513" cy="494" r="6.5" style="animation:r11 20.3s linear -8.1s infinite"/>
+  <circle class="m o" cx="513" cy="494" r="6.5" style="animation:r12 22.3s linear -15.3s infinite"/>
+  <circle class="m o" cx="557" cy="236" r="6.5" style="animation:r13 12.7s linear -8.3s infinite"/>
+  <circle class="m a" cx="107" cy="62" r="6.5" style="animation:r14 23.9s linear -15.2s infinite"/>
+  <circle class="m a" cx="249" cy="62" r="6.5" style="animation:r15 21.7s linear -3.3s infinite"/>
+  <circle class="m u" cx="391" cy="62" r="6.5" style="animation:r16 19.9s linear -3.3s infinite"/>
+  <circle class="m u" cx="513" cy="62" r="6.5" style="animation:r17 16.3s linear -9.9s infinite"/>
+  <circle class="m w" cx="127" cy="494" r="6.5" style="animation:r18 11.3s linear -10.4s infinite"/>
+  <circle class="m o" cx="513" cy="494" r="6.5" style="animation:r19 17.9s linear -2.2s infinite"/>
+  <rect class="b" x="24" y="24" width="288" height="76" rx="10"/>
+  <text text-anchor="middle" class="t" x="168" y="59">Agents</text>
+  <text text-anchor="middle" class="s" x="168" y="80">Claude Code · Codex · any MCP client</text>
+  <rect class="b" x="328" y="24" width="288" height="76" rx="10"/>
+  <text text-anchor="middle" class="t" x="472" y="59">You</text>
+  <text text-anchor="middle" class="s" x="472" y="80">Terminal · browser · phone</text>
+  <text class="k" x="320" y="559" text-anchor="middle">CENTRAL BRAIN, ON YOUR MACHINE</text>
+  <rect class="b" x="42" y="200" width="130" height="72" rx="10"/>
+  <text text-anchor="middle" class="t" x="107" y="233">Hooks</text>
+  <text text-anchor="middle" class="s" x="107" y="254">add context</text>
+  <rect class="b" x="184" y="200" width="130" height="72" rx="10"/>
+  <text text-anchor="middle" class="t" x="249" y="233">MCP server</text>
+  <text text-anchor="middle" class="s" x="249" y="254">brain_* tools</text>
+  <rect class="b" x="326" y="200" width="130" height="72" rx="10"/>
+  <text text-anchor="middle" class="t" x="391" y="233">CLI</text>
+  <text text-anchor="middle" class="s" x="391" y="254">brain</text>
+  <rect class="b" x="468" y="200" width="130" height="72" rx="10"/>
+  <text text-anchor="middle" class="t" x="533" y="233">Web UI</text>
+  <text text-anchor="middle" class="s" x="533" y="254">goals · chat</text>
+  <text class="k" x="566" y="144" text-anchor="start">push</text>
+  <rect class="svc" x="42" y="316" width="556" height="84" rx="10"/>
+  <text text-anchor="middle" class="t dk" x="320" y="355">Services</text>
+  <text text-anchor="middle" class="s dk" x="320" y="376">goals · contract rules · evidence · memory · search</text>
+  <rect class="b" x="42" y="452" width="180" height="84" rx="10"/>
+  <text text-anchor="middle" class="t" x="132" y="491">Worker manager</text>
+  <text text-anchor="middle" class="s" x="132" y="512">part of the web UI</text>
+  <rect class="b" x="418" y="452" width="180" height="84" rx="10"/>
+  <text text-anchor="middle" class="t" x="508" y="491">Night audit</text>
+  <text text-anchor="middle" class="s" x="508" y="512">5 proposals at most</text>
+  <path class="db" d="M235 462v62a85 13 0 0 0 170 0v-62"/>
+  <ellipse class="db" cx="320" cy="462" rx="85" ry="13"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f0 7.3s linear -6.3s infinite"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f1 11.9s linear -3.7s infinite"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f2 17.3s linear -4.2s infinite"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f3 13.7s linear -10.3s infinite"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f4 19.1s linear -4.1s infinite"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f5 15.1s linear -9.8s infinite"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f6 9.7s linear -9.5s infinite"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f7 21.1s linear -9.7s infinite"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f8 8.9s linear -6.6s infinite"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f9 14.3s linear -4.7s infinite"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f11 20.3s linear -8.1s infinite"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f14 23.9s linear -15.2s infinite"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f15 21.7s linear -3.3s infinite"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f16 19.9s linear -3.3s infinite"/>
+  <path class="f" d="M235 462a85 13 0 0 1 170 0v62a85 13 0 0 1 -170 0z" style="animation:f17 16.3s linear -9.9s infinite"/>
+  <text text-anchor="middle" class="t dk" x="320" y="500">brain.db</text>
+  <text text-anchor="middle" class="s dk" x="320" y="521">SQLite</text>
+  <text class="k" x="138" y="599" text-anchor="start">starts</text>
+  <text class="k" x="502" y="599" text-anchor="end">redacted text</text>
+  <rect class="b" x="24" y="616" width="280" height="76" rx="10"/>
+  <text text-anchor="middle" class="t" x="164" y="651">Worker session</text>
+  <text text-anchor="middle" class="s" x="164" y="672">Claude Code or Codex</text>
+  <rect class="b" x="336" y="616" width="280" height="76" rx="10"/>
+  <text text-anchor="middle" class="t" x="476" y="651">Claude</text>
+  <text text-anchor="middle" class="s" x="476" y="672">one call with no tools</text>
+  <text class="k" x="74" y="729" text-anchor="start">Brain sends data out (optional)</text>
+  <circle class="a" cx="376" cy="724" r="6"/>
+  <text class="k" x="388" y="729">Agent</text>
+  <circle class="u" cx="454" cy="724" r="6"/>
+  <text class="k" x="466" y="729">You</text>
+  <circle class="w" cx="516" cy="724" r="6"/>
+  <text class="k" x="528" y="729">Background</text>
+</svg>
