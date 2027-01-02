@@ -21,7 +21,7 @@ export function defaultAgentPaths(packageRoot: string): AgentPaths {
   };
 }
 
-const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function agentArguments(cfg: UiConfig, p: AgentPaths): string[] {
   return [
@@ -66,8 +66,21 @@ export function agentEnv(env: Record<string, string | undefined> = process.env):
 const domain = () => `gui/${process.getuid?.() ?? 0}`;
 const launchctl = (...args: string[]) => execFileSync('/bin/launchctl', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
-function bootout(): void {
-  try { launchctl('bootout', `${domain()}/${AGENT_LABEL}`); } catch { /* not loaded */ }
+export function bootout(label = AGENT_LABEL): void {
+  try { launchctl('bootout', `${domain()}/${label}`); } catch { /* not loaded */ }
+}
+
+/**
+ * bootout returns before launchd has fully torn the old service down; an immediate bootstrap
+ * can fail with "5: Input/output error", so retry briefly.
+ */
+export function bootstrap(plist: string): void {
+  for (let attempt = 1; ; attempt++) {
+    try { launchctl('bootstrap', domain(), plist); break; } catch (e) {
+      if (attempt >= 10) throw e;
+      execFileSync('/bin/sleep', ['0.5']);
+    }
+  }
 }
 
 /** Idempotent: an existing agent is booted out and replaced. */
@@ -77,14 +90,7 @@ export function installAgent(cfg: UiConfig, p: AgentPaths): { plist: string; log
   fs.mkdirSync(path.dirname(p.log), { recursive: true });
   bootout();
   fs.writeFileSync(p.plist, buildPlist(cfg, p, agentEnv()));
-  // bootout returns before launchd has fully torn the old service down; an immediate bootstrap
-  // can fail with "5: Input/output error", so retry briefly.
-  for (let attempt = 1; ; attempt++) {
-    try { launchctl('bootstrap', domain(), p.plist); break; } catch (e) {
-      if (attempt >= 10) throw e;
-      execFileSync('/bin/sleep', ['0.5']);
-    }
-  }
+  bootstrap(p.plist);
   return { plist: p.plist, log: p.log };
 }
 
@@ -95,9 +101,9 @@ export function uninstallAgent(p: AgentPaths): { removed: boolean } {
   return { removed: existed };
 }
 
-export function agentStatus(): { loaded: boolean; state?: string; pid?: number; lastExitCode?: string } {
+export function agentStatus(label = AGENT_LABEL): { loaded: boolean; state?: string; pid?: number; lastExitCode?: string } {
   let text: string;
-  try { text = launchctl('print', `${domain()}/${AGENT_LABEL}`); } catch { return { loaded: false }; }
+  try { text = launchctl('print', `${domain()}/${label}`); } catch { return { loaded: false }; }
   const field = (k: string) => text.match(new RegExp(`^\\s*${k} = (.+)$`, 'm'))?.[1]?.trim();
   const pid = field('pid');
   return { loaded: true, state: field('state'), pid: pid ? Number(pid) : undefined, lastExitCode: field('last exit code') };

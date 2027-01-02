@@ -1,4 +1,7 @@
-// The only module that knows Claude Code's stream-json shapes (confirmed by probe, Claude Code 2.1.283).
+// Messages and prompts shared by every worker agent, and Claude Code's stream-json shapes
+// (confirmed by probe, Claude Code 2.1.283). Codex's shapes are in codex.ts.
+import type { Agent } from '../services/agents.js';
+import type { AgentSession } from './agent.js';
 
 export type WorkerMessage =
   | { kind: 'init'; sessionId: string }
@@ -6,6 +9,8 @@ export type WorkerMessage =
   | { kind: 'assistant'; texts: string[]; tools: { name: string; input: Record<string, unknown> }[] }
   | { kind: 'tool_result'; isError: boolean; text: string }
   | { kind: 'result'; sessionId: string; isError: boolean; text: string }
+  /** The worker cannot go on: the run ends as failed with this reason. */
+  | { kind: 'fatal'; reason: string }
   | { kind: 'ignored' };
 
 export function workerArgs(opts: { systemPrompt: string; resumeSessionId?: string }): string[] {
@@ -27,6 +32,16 @@ export function permissionResponse(
     ? { behavior: 'allow', updatedInput: input }
     : { behavior: 'deny', message: message ?? 'The user denied this in the Brain UI.' };
   return { type: 'control_response', response: { subtype: 'success', request_id: requestId, response } };
+}
+
+/** One Claude Code process: `claude -p` with stream-json on both sides. */
+export function claudeSession(): AgentSession {
+  return {
+    open: () => [initializeRequest()],
+    turn: text => [userMessage(text)],
+    onLine: line => ({ messages: [parseWorkerLine(line)], send: [] }),
+    decide: (requestId, decision, input, note) => [permissionResponse(requestId, decision, input, note)],
+  };
 }
 
 const asText = (c: unknown): string =>
@@ -91,14 +106,30 @@ export function eventsFor(msg: WorkerMessage): { kind: string; summary: string; 
       return msg.isError ? [{ kind: 'error', summary: msg.text || 'Tool failed', detail: msg.text }] : [];
     case 'result':
       return [{ kind: 'result', summary: msg.isError ? 'Turn ended with an error' : 'Turn finished', detail: msg.text }];
+    case 'fatal':
+      return [{ kind: 'error', summary: msg.reason, detail: msg.reason }];
     default: return [];
   }
 }
 
-export function workerSystemPrompt(goalId: string): string {
+const CLAUDE_RULES = [
+  'Follow the Central Brain rules in the global CLAUDE.md: run brain_goal_intake, fill contract gaps you can discover, and record decisions, failures and verifications as you go.',
+];
+
+/** Codex has no global Central Brain rules, so its prompt spells out the goal flow. */
+const CODEX_RULES = [
+  'Central Brain is the durable memory and work ledger. Use its MCP tools (brain_*) for all goal state. Search it first with brain_context_search, and with brain_failure_search for any error.',
+  'Before lock: run brain_goal_intake. Fill the gaps you can discover with brain_requirement_add: scope lines, and success criteria that each state one claim and carry a verifyMethod (test, command, api, inspection or manual). Tag contract lines with coverage. Set the risk with brain_goal_set, link the project with brain_goal_link_project, and acknowledge every applicable principle with brain_principle_ack. Then run brain_goal_lock.',
+  'After lock: create work units with brain_work_create so that every required criterion is in the serves list of a unit, then run brain_goal_start. Keep the units current with brain_work_update. Record decisions with brain_decision_add, failures with brain_failure_record, and fixes with brain_failure_solution_add.',
+  'At the end: record one brain_verification_record per success criterion, with real output as actualResult and verificationType equal to the verifyMethod. Run brain_goal_converge and fix its findings until it reports converged.',
+  'Do not use the built-in goal tools (create_goal, get_goal, update_goal) or request_user_input. The user cannot see them in the Brain UI.',
+  'You can write in the project folder. Network access, and changes outside that folder, need escalated permissions: request them for the one command that needs them, with a short reason the user can understand.',
+];
+
+export function workerSystemPrompt(goalId: string, agent: Agent = 'claude'): string {
   return [
     `You are a Central Brain worker launched from the Brain web UI to carry out goal ${goalId}. Work only on this goal.`,
-    'Follow the Central Brain rules in the global CLAUDE.md: run brain_goal_intake, fill contract gaps you can discover, and record decisions, failures and verifications as you go.',
+    ...(agent === 'codex' ? CODEX_RULES : CLAUDE_RULES),
     'Never answer material questions or the review:behaviour question yourself. For every behaviour choice a user would notice and every other material question, call brain_question_add (or leave the intake question open), then END YOUR TURN. The user answers in the Brain UI; you will be told when to continue.',
     'Before locking: list every push, deploy, data deletion or production change you anticipate as part of your review:behaviour / material questions, so the user decides them up front.',
     'Lock only after the user has answered every open question; never call brain_goal_lock with force.',

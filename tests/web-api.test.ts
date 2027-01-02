@@ -8,7 +8,7 @@ import { fakeEmbedder } from '../src/services/embedder.js';
 import { addProject } from '../src/services/projects.js';
 import { createGoal } from '../src/services/goals.js';
 import { listQuestions, addQuestion, answerQuestion, dismissQuestion } from '../src/services/questions.js';
-import { addEvent, createRun, createPermissionApproval } from '../src/services/workers.js';
+import { addEvent, createRun, createPermissionApproval, updateRun } from '../src/services/workers.js';
 import { startUiServer } from '../src/web/server.js';
 import { goalProject, setGoalProject } from '../src/services/goal-project.js';
 import type { WorkerControl } from '../src/workers/manager.js';
@@ -220,6 +220,31 @@ describe('web API', () => {
     await req('POST', `/api/goals/${g.id}/worker`, { action: 'resume' });
     expect(calls).toContainEqual(['resume', g.id]);
     expect((await req('POST', `/api/goals/${g.id}/worker`, { action: 'explode' })).status).toBe(400);
+  });
+
+  it('shows the agent of a goal and lets the user choose it', async () => {
+    const { db, req } = await boot();
+    expect((await req('GET', '/api/agents')).json).toEqual({ agents: ['claude', 'codex'], defaultAgent: 'claude' });
+    const agentOf = async (id: string) => (await req('GET', `/api/goals/${id}`)).json.agent;
+    const post = (body: object) => req('POST', '/api/goals', { title: 'T', objective: 'O', startWorker: false, ...body });
+    expect(await agentOf((await post({})).json.goal.id)).toBe('claude');
+    expect(await agentOf((await post({ agent: 'codex' })).json.goal.id)).toBe('codex');
+    expect((await post({ agent: 'other' })).status).toBe(400);
+    expect(await agentOf(createGoal(db, { title: 't', objective: 'o', createdBy: 'codex' }).id)).toBe('codex');
+  });
+
+  it('changes the agent only while no worker is active', async () => {
+    const { db, req } = await boot();
+    const g = createGoal(db, { title: 't', objective: 'o', createdBy: 'codex' });
+    const set = (agent: unknown, id = g.id) => req('POST', `/api/goals/${id}/agent`, { agent });
+    expect((await set('claude')).json).toEqual({ goalId: g.id, agent: 'claude' });
+    expect((await req('GET', `/api/goals/${g.id}`)).json.agent).toBe('claude');
+    expect((await set('other')).status).toBe(400);
+    expect((await set('codex', 'GOAL-none')).status).toBe(404);
+    const run = createRun(db, { goalId: g.id, cwd: '/tmp', agent: 'claude' });
+    expect((await set('codex')).status).toBe(409);
+    updateRun(db, run.id, { status: 'stopped' });
+    expect((await set('codex')).status).toBe(200);
   });
 
   it('pushes goal-changed over SSE after a write', async () => {
