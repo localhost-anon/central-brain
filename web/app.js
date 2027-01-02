@@ -63,6 +63,9 @@ const ICONS = {
   question: '<path d="M7 7.5a3 3 0 1 1 4.2 2.7c-.8.4-1.2 1-1.2 1.8M10 15v1"/>',
   decision: '<path d="M4 10h5l5-5M9 10l5 5"/>',
   audit: '<path d="M15.5 12.5A7 7 0 0 1 7.5 4.5a7 7 0 1 0 8 8z"/>',
+  memory: '<path d="M4 3h10a2 2 0 0 1 2 2v12H6a2 2 0 0 1-2-2zM4 14h12M7.5 7h5"/>',
+  learning: '<path d="M7 13.5a5 5 0 1 1 6 0V15H7zM8 18h4"/>',
+  knowledge: '<path d="M5 3h10v14H5zM8 7h4M8 10.5h4"/>',
   down: '<path d="M10 4v12M5 11l5 5 5-5"/>',
 };
 const icon = (name, size = 18) => `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -153,6 +156,7 @@ function renderSidebar() {
   sideNav.innerHTML = [
     `<a class="side-item" href="#/needs" ${current.page === 'needs' ? 'aria-current="page"' : ''}><span class="name">Needs you</span>${needsCount ? `<span class="side-waits">${plural(needsCount, 'decision')}</span>` : '<span class="count">0</span>'}</a>`,
     audit ? `<a class="side-item" href="#/audit" ${current.page === 'audit' ? 'aria-current="page"' : ''}><span class="name">Night audit</span>${audit.open ? `<span class="side-waits">${plural(audit.open, 'proposal')}</span>` : '<span class="count">0</span>'}</a>` : '',
+    `<a class="side-item" href="#/memory" ${current.page === 'memory' ? 'aria-current="page"' : ''}><span class="name">Memory</span></a>`,
     item('#/p/all', 'All goals', allGoals.length, 0, sel === 'all'),
     projects.length || un ? '<h2 class="side-group">Projects</h2>' : '',
     ...projects.map(proj), un ? proj(un) : '',
@@ -463,6 +467,125 @@ async function renderAudit(seq) {
   }));
 }
 
+// ---------- memory: what every agent can recall ----------
+const MEMORY = { learning: ['Learning', 'Learnings'], knowledge: ['Knowledge', 'Knowledge'], decision: ['Decision', 'Decisions'], failure: ['Failure', 'Failures'] };
+const FIX = { verified: 'Verified fix', partial: 'Fix, partly verified', failed: 'Tried, did not work' };
+const PAGE = 50;
+const mem = { q: '', type: '', project: '', shown: PAGE };   // stays while the tab is open, so Back returns to the same list
+let memSeq = 0;
+let memTimer = null;
+
+const memoryPath = () => `/api/memory?${new URLSearchParams({ ...(mem.q && { q: mem.q }), ...(mem.type && { type: mem.type }), ...(mem.project && { project: mem.project }), limit: mem.shown })}`;
+const line = (label, text) => (text ? `<p class="clip"><b>${label}:</b> ${esc(text)}</p>` : '');
+
+function memoryRow(e) {
+  const facts = [
+    `<b>${icon(e.type === 'failure' ? 'alert' : e.type, 16)}${MEMORY[e.type][0]}</b>`,
+    e.type === 'failure' ? `<span class="${e.resolved ? 'fixed' : 'unfixed'}">${icon(e.resolved ? 'check' : 'stuck', 16)}${e.resolved ? 'Solved' : 'Not solved'}</span>` : '',
+    `<span>${esc(e.project?.name ?? (e.global ? 'For all projects' : 'No project'))}</span>`,
+    `<time datetime="${esc(e.createdAt)}">${esc(new Date(e.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }))}</time>`,
+    e.type === 'learning' ? `<span>${e.timesUsed ? `Used ${plural(e.timesUsed, 'time')}` : 'Not used yet'}</span>` : '',
+    e.type === 'knowledge' && e.confidence < 1 ? `<span>${Math.round(e.confidence * 100)}% confidence</span>` : '',
+  ].join('');
+  const fixes = (e.fixes ?? []).map(f => line(FIX[f.verdict] ?? 'Fix, not verified', f.text)).join('');
+  return `<li class="entry" tabindex="-1"><p class="facts">${facts}</p><p class="clip said">${esc(e.text)}</p>
+    ${line('Use it when', e.trigger)}${line('Reason', e.reason)}${line('Alternatives', e.alternatives)}${fixes || line('Result', e.resolutionNote)}
+    <button class="link-btn" data-all aria-expanded="false" hidden>Show all</button>
+    ${e.goal ? `<p class="from"><span>Goal: <a href="${goalHref(e.goal.id)}">${esc(e.goal.title)}</a></span></p>` : ''}</li>`;
+}
+
+/** Offers "Show all" only where the text is really cut, which depends on the width of the page. */
+function markClipped() {
+  for (const b of view.querySelectorAll('[data-all][aria-expanded="false"]')) {
+    b.hidden = ![...b.parentElement.querySelectorAll('.clip')].some(p => p.scrollHeight > p.clientHeight + 1);
+  }
+}
+window.addEventListener('resize', () => { if (current.page === 'memory') markClipped(); });
+
+function showMemory(data, from = 0) {
+  const filtered = mem.q || mem.type || mem.project;
+  const sum = Object.values(data.counts).reduce((a, b) => a + b, 0);
+  view.querySelectorAll('[data-type]').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.type === mem.type));
+    b.querySelector('span').textContent = b.dataset.type ? data.counts[b.dataset.type] : sum;
+  });
+  $('mem-status').textContent = !data.total ? 'No entries' : `${plural(data.total, 'entry', 'entries')}, ${mem.q ? 'best match' : 'newest'} first`;
+  const rows = data.entries.slice(from).map(memoryRow).join('');
+  if (from) $('mem-list').insertAdjacentHTML('beforeend', rows); else $('mem-list').innerHTML = rows;
+  $('mem-empty').hidden = data.total > 0;
+  $('mem-empty').innerHTML = data.total ? '' : filtered
+    ? '<h2>Nothing matches.</h2><p>Try other words, or clear the search and the filters.</p><button class="btn" id="mem-clear">Clear search and filters</button>'
+    : '<h2>No memory yet.</h2><p>Agents save learnings, knowledge, decisions and failures here while they work on goals.</p>';
+  $('mem-clear')?.addEventListener('click', () => {
+    clearTimeout(memTimer);
+    Object.assign(mem, { q: '', type: '', project: '' });
+    $('mem-q').value = ''; $('mem-project').value = '';
+    loadMemory(); $('mem-q').focus();
+  });
+  const left = data.total - data.entries.length;
+  $('mem-more').hidden = left <= 0;
+  $('mem-more').textContent = `Show ${Math.min(left, PAGE)} more`;
+  markClipped();
+}
+
+/** Loads the list only. The search field stays in place, so typing is never interrupted. */
+async function loadMemory({ more = false } = {}) {
+  const from = more ? mem.shown : 0;
+  mem.shown = more ? mem.shown + PAGE : PAGE;
+  const seq = ++memSeq;
+  const page = renderSeq;
+  const old = () => seq !== memSeq || stale(page);
+  const before = $('mem-status').textContent;
+  $('mem-status').textContent = mem.q ? 'Searching' : 'Loading';
+  try {
+    const data = await api(memoryPath());
+    if (old()) return;
+    showMemory(data, from);
+    if (more) $('mem-list').children[from]?.focus();
+  } catch (e) {
+    if (old()) return;
+    if (more) mem.shown = from;
+    $('mem-status').textContent = before;
+    toast(e.message, 'bad');
+  }
+}
+
+async function renderMemory(seq) {
+  const [data] = await Promise.all([api(memoryPath()), loadGoals()]);
+  if (superseded(seq)) return;
+  scopeTitle.textContent = 'Memory';
+  const option = (v, name) => `<option value="${esc(v)}" ${v === mem.project ? 'selected' : ''}>${esc(name)}</option>`;
+  view.innerHTML = `<div class="memory">
+    <p class="quiet intro">Claude Code, Codex and their workers share these entries. They recall them in every project.</p>
+    <form class="mem-find" id="mem-form" role="search">
+      <label>Search memory<input class="field" id="mem-q" type="search" autocomplete="off" enterkeyhint="search" value="${esc(mem.q)}"></label>
+      <label>Project<select class="field" id="mem-project">${option('', 'Every project')}${option('none', 'Not tied to a project')}${data.projects.map(p => option(p.id, p.name)).join('')}</select></label></form>
+    <div class="filters" role="group" aria-label="Type">${[['', 'All'], ...Object.entries(MEMORY).map(([k, v]) => [k, v[1]])].map(([k, name]) => `<button type="button" data-type="${k}">${name} <span></span></button>`).join('')}</div>
+    <p class="quiet" id="mem-status" role="status"></p>
+    <ul class="entries" id="mem-list"></ul>
+    <div class="empty" id="mem-empty" hidden></div>
+    <button class="btn" id="mem-more" hidden></button></div>`;
+  showMemory(data);
+  const find = () => {
+    clearTimeout(memTimer);
+    const q = $('mem-q')?.value.trim();
+    if (q === undefined || q === mem.q) return;
+    mem.q = q; loadMemory();
+  };
+  $('mem-q').addEventListener('input', () => { clearTimeout(memTimer); memTimer = setTimeout(find, 300); });
+  $('mem-form').addEventListener('submit', e => { e.preventDefault(); find(); });
+  $('mem-project').addEventListener('change', e => { mem.project = e.target.value; loadMemory(); });
+  view.querySelectorAll('[data-type]').forEach(b => b.addEventListener('click', () => { mem.type = b.dataset.type; loadMemory(); }));
+  $('mem-more').addEventListener('click', () => loadMemory({ more: true }));
+  $('mem-list').addEventListener('click', e => {
+    const b = e.target.closest('[data-all]');
+    if (!b) return;
+    const open = b.closest('.entry').classList.toggle('all');
+    b.setAttribute('aria-expanded', String(open));
+    b.textContent = open ? 'Show less' : 'Show all';
+  });
+}
+
 // ---------- new goal ----------
 const AGENT_NAME = { claude: 'Claude Code', codex: 'Codex' };
 const agentOptions = selected => Object.entries(AGENT_NAME)
@@ -667,6 +790,7 @@ function route() {
   if (goal) current = { ...current, page: 'goal', goalId: decode(goal[1]) };
   else if (nw) current = { ...current, page: 'new', goalId: null, newProject: nw[1] ? decode(nw[1]) : '' };
   else if (h === '#/audit') current = { ...current, page: 'audit', goalId: null };
+  else if (h === '#/memory') current = { ...current, page: 'memory', goalId: null };
   else if (h === '#/needs') current = { ...current, page: 'needs', goalId: null };
   else current = { ...current, page: 'home', goalId: null, project: proj ? decode(proj[1]) : (sessionStorage.project || 'all') };
   if (current.page === 'home') sessionStorage.project = current.project;
@@ -689,6 +813,7 @@ function refresh(opts = {}) {
   const p = current.page === 'goal' ? renderGoal(seq, current.goalId, opts)
     : current.page === 'new' ? renderNew(seq, current.newProject)
     : current.page === 'audit' ? renderAudit(seq)
+    : current.page === 'memory' ? renderMemory(seq)
     : current.page === 'needs' ? renderNeeds(seq) : renderHome(seq);
   return p.then(() => { if (!stale(seq)) restoreDrafts(opts.carry); renderSidebar(); bannerText(); }).catch(e => {
     if (stale(seq)) return;
@@ -751,6 +876,11 @@ function markStale() { $('stale').hidden = false; }
 
 function scheduleReload() {
   if (current.page === 'new') return;              // never wipe a half-typed form
+  if (current.page === 'memory') {                 // keep the list and the search; only the sidebar follows goals
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => loadGoals().catch(() => {}), 300);
+    return;
+  }
   if (hasDraft()) { markStale(); return; }
   clearTimeout(reloadTimer);
   reloadTimer = setTimeout(() => {

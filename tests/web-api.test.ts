@@ -9,6 +9,9 @@ import { addProject } from '../src/services/projects.js';
 import { createGoal } from '../src/services/goals.js';
 import { listQuestions, addQuestion, answerQuestion, dismissQuestion } from '../src/services/questions.js';
 import { addEvent, createRun, createPermissionApproval, updateRun } from '../src/services/workers.js';
+import { addDecision } from '../src/services/decisions.js';
+import { addFailure, addSolution } from '../src/services/failures.js';
+import { addKnowledge, addLearning, markLearningUseful, retireLearning, supersedeKnowledge } from '../src/services/knowledge.js';
 import { startUiServer } from '../src/web/server.js';
 import { goalProject, setGoalProject } from '../src/services/goal-project.js';
 import type { WorkerControl } from '../src/workers/manager.js';
@@ -260,5 +263,70 @@ describe('web API', () => {
     const [q] = listQuestions(db, g.id);
     await req('POST', `/api/questions/${q.id}/dismiss`, { reason: 'x' });
     expect(await got).toContain(g.id);
+  });
+});
+
+describe('memory API', () => {
+  async function seeded() {
+    const b = await boot();
+    const shop = addProject(b.db, { name: 'shop' });
+    const g = createGoal(b.db, { title: 'Fix checkout', objective: 'o' });
+    setGoalProject(b.db, g.id, shop.id);
+    const l = addLearning(b.db, { learning: 'Payment providers can send the same webhook twice' });
+    markLearningUseful(b.db, l.id);
+    retireLearning(b.db, addLearning(b.db, { learning: 'Retired webhook advice' }).id);
+    const old = addKnowledge(b.db, { scopeType: 'PROJECT', scopeId: `project:${shop.id}`, statement: 'The shop uses MySQL' });
+    supersedeKnowledge(b.db, old.id, { statement: 'The shop uses PostgreSQL' });
+    addDecision(b.db, { decision: 'Store the event ID', reason: 'It skips duplicates', goalId: g.id });
+    const f = addFailure(b.db, { errorMessage: 'Duplicate order created', goalId: g.id });
+    addSolution(b.db, f.id, { solution: 'Add a unique index', verdict: 'verified', reproduction: 'Sent the event again' });
+    addFailure(b.db, { errorMessage: 'Port is busy' });
+    const get = async (qs = '') => (await b.req('GET', `/api/memory${qs}`)).json;
+    const texts = async (qs: string) => (await get(qs)).entries.map((e: { text: string }) => e.text);
+    return { ...b, shop, g, get, texts };
+  }
+
+  it('returns active entries of the four types with project, goal, date and fixes', async () => {
+    const { get, shop, g } = await seeded();
+    const r = await get();
+    expect(r.counts).toEqual({ learning: 1, knowledge: 1, decision: 1, failure: 2 });
+    expect(r.total).toBe(5);
+    expect(r.projects).toEqual([{ id: shop.id, name: 'shop' }]);
+    const by = (t: string) => r.entries.find((e: { text: string }) => e.text.startsWith(t));
+    expect(by('Payment')).toMatchObject({ type: 'learning', global: true, project: null, timesUsed: 1 });
+    expect(by('The shop')).toMatchObject({ text: 'The shop uses PostgreSQL', global: false, project: { name: 'shop' } });
+    expect(by('Store')).toMatchObject({ reason: 'It skips duplicates', project: { name: 'shop' }, goal: { id: g.id, title: 'Fix checkout' } });
+    expect(by('Duplicate')).toMatchObject({ resolved: true, project: { name: 'shop' }, fixes: [{ text: 'Add a unique index', verdict: 'verified' }] });
+    expect(by('Port')).toMatchObject({ resolved: false, project: null, global: false, fixes: [] });
+    for (const e of r.entries) expect(e.createdAt).toMatch(/^\d{4}-/);
+  });
+
+  it('filters by text, type and project, and finds a failure by its fix', async () => {
+    const { texts, get, shop } = await seeded();
+    expect((await texts('?q=webhook'))[0]).toContain('same webhook twice');
+    expect(await texts('?q=webhook')).not.toContain('Retired webhook advice');
+    expect(await texts('?q=unique%20index')).toContain('Duplicate order created');
+    expect(await texts('?type=decision')).toEqual(['Store the event ID']);
+    expect((await texts(`?project=${shop.id}`)).sort()).toEqual(['Duplicate order created', 'Store the event ID', 'The shop uses PostgreSQL']);
+    expect((await texts('?project=none')).sort()).toEqual(['Payment providers can send the same webhook twice', 'Port is busy']);
+    const f = await get(`?project=${shop.id}&type=failure`);
+    expect(f.total).toBe(1);
+    expect(f.counts).toEqual({ learning: 0, knowledge: 1, decision: 1, failure: 1 });   // the other filters keep their counts
+    const cut = await get('?limit=2');
+    expect([cut.entries.length, cut.total]).toEqual([2, 5]);
+  });
+
+  it('refuses an unknown type, a bad limit and writes', async () => {
+    const { req } = await seeded();
+    expect((await req('GET', '/api/memory?type=goal')).status).toBe(400);
+    expect((await req('GET', '/api/memory?limit=x')).status).toBe(400);
+    expect((await req('POST', '/api/memory', {})).status).toBe(404);
+  });
+
+  it('falls back to keyword search when the model does not load', async () => {
+    const { db } = await seeded();
+    const { memoryView } = await import('../src/services/memory.js');
+    const r = await memoryView(db, () => { throw new Error('no model'); }, { q: 'webhook' });
+    expect(r.entries.map(e => e.type)).toEqual(['learning']);
   });
 });
