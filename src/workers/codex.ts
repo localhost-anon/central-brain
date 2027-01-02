@@ -1,5 +1,6 @@
 // The only module that knows the `codex app-server` protocol: JSON-RPC over stdio, one object per
 // line, without the "jsonrpc" field (confirmed by probe, Codex CLI 0.172.0).
+import { randomUUID } from 'node:crypto';
 import type { AgentSession } from './agent.js';
 import type { WorkerMessage } from './protocol.js';
 
@@ -16,12 +17,16 @@ function plainMessage(message: unknown): unknown {
 const errorText = (e: Obj | null | undefined, fallback: string) =>
   [plainMessage(e?.message), e?.additionalDetails].filter(Boolean).join(' — ') || fallback;
 
-/** Codex reports `/bin/zsh -lc 'git push'`; the user needs to see `git push`. */
+/**
+ * Codex reports `/bin/zsh -lc 'git push'`; the user needs to see `git push`. Only a system shell with
+ * one complete quoted argument is unwrapped. Anything else shows unchanged, because a shortened text
+ * could hide what really runs: another program named `sh`, more arguments, or an expansion.
+ */
 function bareCommand(command: unknown): string {
   const c = String(command ?? '');
-  const m = c.match(/^\S*\/?(?:zsh|bash|sh) -l?c (['"])([\s\S]*)\1$/);
+  const m = c.match(/^(?:\/usr)?\/bin\/(?:zsh|bash|sh) -l?c (?:'((?:[^']|'\\''|'"'"')*)'|"((?:[^"\\$`]|\\[\s\S])*)")$/);
   if (!m) return c;
-  return m[1] === "'" ? m[2]!.replaceAll(`'\\''`, "'").replaceAll(`'"'"'`, "'") : m[2]!.replace(/\\(["\\$`])/g, '$1');
+  return m[1] !== undefined ? m[1].replace(/'\\''|'"'"'/g, "'") : m[2]!.replace(/\\(["\\$`])/g, '$1');
 }
 
 export function codexSession(o: { cwd: string; systemPrompt: string; resumeSessionId?: string }): AgentSession {
@@ -34,8 +39,12 @@ export function codexSession(o: { cwd: string; systemPrompt: string; resumeSessi
   const sent = new Map<number, string>();
   /** Approval requests from Codex that wait for the user. */
   const asked = new Map<string, { id: unknown; method: string; params: Obj }>();
-  /** Files of a file change: its approval request names only the item. */
+  /** Codex counts its request ids from 0 in every process, so a card of an earlier process must not match. */
+  const processKey = randomUUID();
+  /** Files of a file change, by thread and item: its approval request names only the item. */
   const files = new Map<string, string[]>();
+
+  const itemKey = (p: Obj, itemId: unknown) => JSON.stringify([p.threadId, itemId]);
 
   const request = (method: string, params: Obj) => {
     const id = ++nextId;
@@ -80,23 +89,31 @@ export function codexSession(o: { cwd: string; systemPrompt: string; resumeSessi
     const p: Obj = m.params ?? {};
     const answer = (result: unknown) => ({ messages: [], send: [{ id: m.id, result }] });
     const ask = (toolName: string, toolInput: Obj, description?: string | null) => {
-      const requestId = String(m.id);
+      const requestId = `${processKey}:${m.id}`;
       asked.set(requestId, { id: m.id, method: m.method, params: p });
       return {
         messages: [{ kind: 'permission' as const, requestId, toolName, input: toolInput, ...(description ? { description } : {}) }],
         send: [],
       };
     };
+    // Nobody can judge a request without a target, so it gets no card.
+    const declineUnknown = (what: string) => ({
+      messages: [{ kind: 'tool_result' as const, isError: true, text: `Declined: Codex did not say ${what}.` }],
+      send: [{ id: m.id, result: { decision: 'decline' } }],
+    });
     switch (m.method) {
       case 'item/commandExecution/requestApproval': {
         const net = p.networkApprovalContext;
         const command = p.command ? bareCommand(p.command) : '';
         const host = net ? `Network access to ${net.host}` : '';
-        return ask('Bash', { command: command || host, ...(p.cwd ? { cwd: p.cwd } : {}) }, [command && host, p.reason].filter(Boolean).join(' — '));
+        if (!command && !host) return declineUnknown('which command it wants to run');
+        const raw = command && command !== p.command ? { raw_command: p.command } : {};
+        return ask('Bash', { command: command || host, ...raw, ...(p.cwd ? { cwd: p.cwd } : {}) }, [command && host, p.reason].filter(Boolean).join(' — '));
       }
       case 'item/fileChange/requestApproval': {
-        const paths = files.get(p.itemId) ?? [];
-        return ask('Edit', { file_path: paths.join(', ') || p.grantRoot || 'unknown file', ...(p.grantRoot ? { grantRoot: p.grantRoot } : {}) }, p.reason);
+        const paths = files.get(itemKey(p, p.itemId)) ?? [];
+        if (!paths.length) return declineUnknown('which files it wants to change');
+        return ask('Edit', { file_path: paths.join(', '), ...(p.grantRoot ? { grantRoot: p.grantRoot } : {}) }, p.reason);
       }
       case 'item/permissions/requestApproval':
         return ask('Permissions', { permissions: p.permissions, cwd: p.cwd }, p.reason);
@@ -112,14 +129,15 @@ export function codexSession(o: { cwd: string; systemPrompt: string; resumeSessi
     }
   }
 
+  const changedPaths = (item: Obj): string[] => (item.changes ?? []).filter((c: Obj) => c.path)
+    .map((c: Obj) => (c.kind?.move_path ? `${c.path} → ${c.kind.move_path}` : String(c.path)));
+
   function onItemStarted(item: Obj): WorkerMessage[] {
     const tool = (name: string, toolInput: Obj): WorkerMessage[] => [{ kind: 'assistant', texts: [], tools: [{ name, input: toolInput }] }];
     switch (item.type) {
       case 'commandExecution': return tool('Bash', { command: bareCommand(item.command) });
       case 'fileChange': {
-        const paths = (item.changes ?? []).map((c: Obj) => String(c.path));
-        files.set(item.id, paths);
-        return tool('Edit', { file_path: paths.join(', ') });
+        return tool('Edit', { file_path: changedPaths(item).join(', ') });
       }
       case 'mcpToolCall': return tool(`mcp__${item.server}__${item.tool}`, item.arguments ?? {});
       case 'webSearch': return tool('WebSearch', { pattern: item.query ?? '' });
@@ -134,9 +152,7 @@ export function codexSession(o: { cwd: string; systemPrompt: string; resumeSessi
       case 'commandExecution':
         return item.status === 'failed' ? failed(item.aggregatedOutput?.trim() || `Command failed with exit code ${item.exitCode ?? 'unknown'}`) : [];
       case 'mcpToolCall': return item.status === 'failed' ? failed(errorText(item.error, `${item.tool} failed`)) : [];
-      case 'fileChange':
-        files.delete(item.id);
-        return item.status === 'failed' ? failed('File change failed') : [];
+      case 'fileChange': return item.status === 'failed' ? failed('File change failed') : [];
       default: return [];
     }
   }
@@ -147,6 +163,11 @@ export function codexSession(o: { cwd: string; systemPrompt: string; resumeSessi
       const ours = !p.threadId || !threadId || p.threadId === threadId;
       return ours && p.name === BRAIN && p.status === 'failed'
         ? [{ kind: 'fatal', reason: `Codex could not start the ${BRAIN} MCP server: ${p.error ?? 'unknown error'}` }] : [];
+    }
+    // A sub-agent can ask to change files too, so its paths count before its other messages are dropped.
+    if (p.item?.type === 'fileChange') {
+      if (m.method === 'item/started') files.set(itemKey(p, p.item.id), changedPaths(p.item));
+      if (m.method === 'item/completed') files.delete(itemKey(p, p.item.id));
     }
     // Codex can run sub-agents in threads of their own; only this worker's thread drives the run.
     if (!threadId || p.threadId !== threadId) return [];

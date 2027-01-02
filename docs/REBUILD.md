@@ -1132,8 +1132,8 @@ This is the only module that knows the `codex app-server` shapes: JSON-RPC over 
 
 | From Codex | Result |
 |---|---|
-| `item/commandExecution/requestApproval` | `permission` `Bash`, without the shell wrapper; names the host of a network request |
-| `item/fileChange/requestApproval` | `permission` `Edit`; the paths come from `item/started` |
+| `item/commandExecution/requestApproval` | `permission` `Bash`; names the host of a network request. The wrapper is removed only for `/bin` or `/usr/bin` `zsh`, `bash`, `sh` with one complete quoted argument, and `raw_command` keeps the original. No command and no host: decline without a card |
+| `item/fileChange/requestApproval` | `permission` `Edit`; the paths come from `item/started` of the same thread and item, sub-agents included. A move names both paths. No known path: decline without a card |
 | `item/permissions/requestApproval` | `permission` `Permissions` (HIGH); allow grants only the requested permissions, for the turn |
 | `mcpServer/elicitation/request` for a tool call | `central-brain`: accept at once. Other servers: `permission` `mcp__<server>`. Other elicitations: decline |
 | `item/tool/requestUserInput` | Answer: record a Brain question and end the turn |
@@ -1142,6 +1142,7 @@ This is the only module that knows the `codex app-server` shapes: JSON-RPC over 
 | `turn/completed` | `result`; `fatal` when the turn failed |
 | Refused request, or failed start of the `central-brain` MCP server | `fatal` |
 
+- Codex counts its request ids from 0 in every process. The stored request id is `<random key of the process>:<id>`, so a decision on a card of an earlier process sends nothing.
 - Allow answers `accept`, deny answers `decline`. The protocol has no field for a note, so a note goes into the running turn with `turn/steer`.
 - Messages of other threads (sub-agents) do not drive the run.
 - Codex writes `trust_level = "trusted"` for the cwd into its `config.toml` at `thread/start`.

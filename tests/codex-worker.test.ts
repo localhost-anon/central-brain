@@ -197,10 +197,10 @@ describe('codex session messages', () => {
     const { s, line } = ready();
     const permissions = { network: { enabled: true }, fileSystem: null };
     const ask = () => line({ id: 4, method: 'item/permissions/requestApproval', params: { threadId: 'T', permissions, cwd: '/w', reason: 'r' } });
-    expect(ask().messages[0]).toMatchObject({ kind: 'permission', toolName: 'Permissions' });
-    expect(s.decide('4', 'allow', {})).toEqual([{ id: 4, result: { permissions: { network: { enabled: true } }, scope: 'turn' } }]);
-    ask();
-    expect(s.decide('4', 'deny', {})).toEqual([{ id: 4, result: { permissions: {}, scope: 'turn' } }]);
+    const first = ask().messages[0] as any;
+    expect(first).toMatchObject({ kind: 'permission', toolName: 'Permissions' });
+    expect(s.decide(first.requestId, 'allow', {})).toEqual([{ id: 4, result: { permissions: { network: { enabled: true } }, scope: 'turn' } }]);
+    expect(s.decide((ask().messages[0] as any).requestId, 'deny', {})).toEqual([{ id: 4, result: { permissions: {}, scope: 'turn' } }]);
   });
 
   it('names the files of a file change and the host of a network request', () => {
@@ -210,6 +210,51 @@ describe('codex session messages', () => {
       .toMatchObject({ toolName: 'Edit', input: { file_path: '/etc/a' } });
     expect(line({ id: 2, method: 'item/commandExecution/requestApproval', params: { threadId: 'T', itemId: 'c', networkApprovalContext: { host: 'example.com', protocol: 'https' } } }).messages[0])
       .toMatchObject({ input: { command: 'Network access to example.com' } });
+  });
+
+  const command = (command: string | undefined, id = 0) =>
+    ({ id, method: 'item/commandExecution/requestApproval', params: { threadId: 'T', itemId: 'c', command } });
+
+  it('a decision for an earlier process does not answer the same request id of a new one', () => {
+    const old = (ready().line(command('ls')).messages[0] as any).requestId;
+    const { s, line } = ready();
+    const fresh = (line(command('rm -rf build')).messages[0] as any).requestId;
+    expect(s.decide(old, 'allow', {})).toEqual([]);
+    expect(s.decide(fresh, 'deny', {})).toEqual([{ id: 0, result: { decision: 'decline' } }]);
+    expect(s.decide(fresh, 'allow', {})).toEqual([]);
+  });
+
+  it('removes only the wrapper of a system shell with one quoted argument', () => {
+    const shown = (c: string) => (ready().line(command(c)).messages[0] as any).input;
+    expect(shown(`/bin/zsh -lc 'echo '"'"'a'"'"' b'`)).toEqual({ command: `echo 'a' b`, raw_command: `/bin/zsh -lc 'echo '"'"'a'"'"' b'` });
+    expect(shown(`/bin/bash -c "echo \\"a\\""`).command).toBe('echo "a"');
+    for (const c of [
+      `/tmp/evil/zsh -lc 'git status'`, `zsh -lc 'git status'`, `./sh -c 'ls'`,
+      `/bin/zsh -lc 'ls' && rm 'x'`, `/bin/zsh -lc "ls" "x"`, '/bin/zsh -lc "echo $(id)"', 'git push',
+    ]) expect(shown(c)).toEqual({ command: c });
+  });
+
+  it('names the files of a sub-agent change, and both ends of a move', () => {
+    const { line } = ready();
+    const change = (threadId: string, path: string, move_path?: string) =>
+      line({ method: 'item/started', params: { threadId, item: { type: 'fileChange', id: 'f', changes: [{ path, kind: { type: 'update', move_path } }] } } });
+    const ask = (threadId: string) =>
+      (line({ id: 5, method: 'item/fileChange/requestApproval', params: { threadId, itemId: 'f' } }).messages[0] as any).input.file_path;
+    change('T', '/w/a', '/etc/b');
+    expect(change('sub', '/etc/sub').messages).toEqual([]);
+    expect(ask('T')).toBe('/w/a → /etc/b');
+    expect(ask('sub')).toBe('/etc/sub');
+  });
+
+  it('declines a request without a target and shows no card', () => {
+    const { line } = ready();
+    for (const r of [
+      line(command(undefined, 8)),
+      line({ id: 8, method: 'item/fileChange/requestApproval', params: { threadId: 'T', itemId: 'nope', grantRoot: '/' } }),
+    ]) {
+      expect(r.send).toEqual([{ id: 8, result: { decision: 'decline' } }]);
+      expect(r.messages).toMatchObject([{ kind: 'tool_result', isError: true }]);
+    }
   });
 
   it('asks the user about tools of other MCP servers, and refuses what it does not know', () => {
