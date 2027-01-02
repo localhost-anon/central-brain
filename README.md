@@ -5,8 +5,8 @@
 <h1 align="center">Central Brain</h1>
 
 <p align="center">
-  <strong>You set the goal. Your agent proves it is done.</strong><br>
-  One durable memory and work ledger for <a href="https://claude.com/claude-code">Claude Code</a>, Codex and any other MCP agent, in every project, on your own machine.
+  <strong>Learn it in one project. Use it in the next.</strong><br>
+  One local knowledge base for Claude Code, Codex and other MCP agents across all your projects.
 </p>
 
 <p align="center">
@@ -22,77 +22,54 @@
 </p>
 
 <p align="center">
-  <a href="#features">Features</a> ·
-  <a href="#screen-tour">Screen tour</a> ·
+  <a href="#how-it-works">How it works</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="#connect-your-agents">Connect agents</a> ·
-  <a href="#how-a-goal-flows">Goal flow</a> ·
-  <a href="#memory-upkeep">Memory upkeep</a> ·
-  <a href="#web-ui-and-phone-access">Web UI &amp; phone</a> ·
-  <a href="#night-audit">Night audit</a> ·
   <a href="#command-reference">Commands</a> ·
-  <a href="#configuration">Configuration</a> ·
-  <a href="#data-and-safety">Data &amp; safety</a> ·
-  <a href="#development">Development</a> ·
-  <a href="#contributing">Contributing</a>
+  <a href="#data-and-safety">Data &amp; safety</a>
 </p>
 
-<p align="center">
-  <a href="docs/media/goals.png"><img src="docs/media/goals.png" width="800" alt="The goal map: each goal is a line with one point for each success criterion, grouped by state, beside two decisions that wait for the user"></a>
-</p>
+**“Didn't we fix this already?”**
 
-Agent sessions forget everything when they end. Central Brain remembers for them.
-A session in one project can find the decision, the fix or the lesson that another session recorded last month.
-Each piece of work is a goal with a locked contract, and it closes only with evidence.
+You did. Three weeks ago, in another repo, with another agent.
 
-Central Brain is a local SQLite database (`~/.central-brain/brain.db`) with a CLI, an MCP server for any LLM agent,
-and session hooks that add context automatically. Search combines full text with local ONNX embeddings. Brain needs no hosted service.
+Say Claude Code helps you track down duplicate orders in your checkout service. The payment provider sent the same webhook twice. Claude Code saves the lesson in Central Brain.
 
-A web UI shows every goal and runs workers for them. The agent that creates a goal also runs it: Claude Code runs its own goals, and Codex runs its own.
+> Payment providers can send the same webhook twice. Store the event ID and skip duplicates.
 
-> **The database stays on your machine.** It never lives in the repo. Three optional features send data out:
-> workers use the model provider of their agent, the [night audit](#night-audit) sends redacted conversation text to Claude,
-> and phone pushes go to an ntfy server that you choose.
+Weeks later, you ask Codex to build billing in a different repo. It searches Central Brain for `duplicate webhook`, finds that lesson, skips repeat events and adds a test that sends the same event twice. Only one invoice gets created.
 
-## Features
+You didn't have to remember the fix or which repo it was in.
 
-Brain adds its own checks between "I think it works" and "done":
+## How it works
 
-- 🎯 **Goals, not tasks.** Each goal has an objective, scope, constraints and success criteria.
-- 🔒 **A locked contract.** Brain refuses to lock a goal until every required criterion states one claim and says how to verify it.
-- 🧾 **Evidence, not claims.** A criterion passes only with real observed output. `partial` never counts.
-- 🔁 **Fixes that hold.** A failure resolves only when someone re-checks the original symptom.
-- 🧠 **Memory that compounds.** Brain stores decisions, failures, fixes, learnings and project knowledge, then finds them again by words or by meaning.
-- 🧹 **Memory upkeep.** `brain audit` lists stale, duplicate and unused entries. It changes nothing.
-- 🌙 **A night audit.** Once a night, Claude reads your Claude Code conversations and proposes at most 5 improvements. You approve or reject each one.
+1. **A session starts with context.** The [session hook](#wire-the-hooks) adds a snapshot of your active goal, knowledge and lessons. Entries for the active goal and current project come first.
+2. **Each prompt triggers a reminder.** The prompt hook asks the agent to search Central Brain before acting. The agent can pull in relevant details from any project.
+3. **The agent saves what it learns.** Facts, decisions and lessons it records become searchable from every connected project.
 
-[How a goal flows →](#how-a-goal-flows)
+Once the lesson above is saved, you can find it yourself with `brain context search "duplicate webhook"`.
 
-## Screen tour
+The first search downloads a small model. After that, search runs locally.
+New entries match by keyword right away. To find them by meaning too, run `brain embed reindex` after you add them.
 
-**Goal page** · Answer the worker, and see the evidence for each criterion.
+### What carries over
 
-[![A goal page: an approval card with Allow and Deny, the worker controls, the activity list, and four criteria, two of them with evidence](docs/media/goal.png)](docs/media/goal.png)
+- **Knowledge and lessons** capture how a project works and what you learned by working on it.
+- **Decisions** preserve what you chose and why.
+- **Failures** track errors, attempted fixes and how you checked them. MCP failure search returns the error text only. To see the saved fix, run `brain failure show <id>`.
+- **Principles** guide agents in one project or across all of them.
+- **[Goals](#how-a-goal-flows)** preserve the agreed outcome and unfinished work. Closing a goal requires evidence unless you force it with a reason.
 
-**Night audit** · Approve a proposal to make a draft goal, or reject it.
-
-[![The night audit page with two proposals, each with Approve and Reject](docs/media/audit.png)](docs/media/audit.png)
-
-**Phone** · The same goals, as a board of tiles.
-
-| Board | Needs you | Chat with a worker |
-| --- | --- | --- |
-| [![Phone view: a tile for each goal with its criteria count and state, above the decision cards](docs/media/phone-goals.png)](docs/media/phone-goals.png) | [![Phone view of an approval card with Allow and Deny, and a question with a recommended answer](docs/media/phone-needs.png)](docs/media/phone-needs.png) | [![Phone view of a chat with a worker, which now waits for an approval](docs/media/phone-chat.png)](docs/media/phone-chat.png) |
-| See the state of each goal. | Approve an action or answer a question. | Send a message while the worker runs. |
-
-*Screenshots show the real web UI with a demo database and a scripted worker.
-Select any screenshot to open it full size.*
+Use [memory upkeep](#memory-upkeep) to find stale or duplicate entries. The optional [night audit](#night-audit) suggests improvements for you to review.
 
 ## Architecture
 
-Agents and people reach Brain in different ways, but all of them use the same services and the same database.
-So a rule, such as "no goal closes without evidence", is the same for each agent and for you.
+Every connected project and agent shares one SQLite file, `~/.central-brain/brain.db`. That's why a lesson saved in checkout is available in billing.
+Agents access it through the MCP server. You can use the CLI or open the optional [web UI](#web-ui-and-phone-access) to review their work.
+
+> **The database stays on your machine.** If your agent uses a hosted model, its provider sees any entries the agent includes in the model's context.
+> Optional workers use their agent's model provider. The [night audit](#night-audit) sends redacted conversation text to Claude, and phone notifications go to an ntfy server you choose.
 
 <p align="center">
   <a href="docs/media/architecture.svg"><img src="docs/media/architecture.svg" width="640" alt="Architecture: agents use the hooks and the MCP server, and you use the CLI and the web UI. All four use the services, which read and write brain.db. The worker manager starts Claude Code or Codex sessions. The night audit sends redacted text to Claude. The web UI can send phone pushes."></a>
@@ -137,13 +114,13 @@ The hook scripts assume the repo lives at `~/Projects/central-brain`. If you clo
 
 Next, [connect your agents](#connect-your-agents).
 
-Optionally, register your projects with `brain project scan ~/Projects`, and run `brain embed reindex` to enable semantic search. The first run downloads a small embedding model to `~/.central-brain/models`.
+Optionally, register your projects with `brain project scan ~/Projects`, and run `brain embed reindex` to enable search by meaning. The first search or reindex downloads a small embedding model to `~/.central-brain/models`.
 
 ## Connect your agents
 
 Claude Code, Codex and any other LLM agent that supports MCP can share one Brain.
 All of them read and write the same `~/.central-brain/brain.db`.
-A fix that Claude Code records today is there when Codex searches for the same error tomorrow.
+A lesson that Claude Code saves today is there when Codex searches tomorrow.
 
 There are three parts. Only the first is required:
 
@@ -326,7 +303,7 @@ Approve each entry before you retire or invalidate it.
 
 ## Web UI and phone access
 
-`brain ui` starts a web UI with these pages:
+Open `brain ui` when you want to inspect evidence, review a decision or see what a worker is doing. [Take the screen tour](#screen-tour).
 
 | Page | What you do there |
 |---|---|
@@ -335,6 +312,30 @@ Approve each entry before you retire or invalidate it.
 | **Goal** | Read the contract, the evidence for each criterion and the activity. Start or stop the worker, and [chat with it](#chat-with-a-worker). |
 | **Night audit** | Approve or reject the proposals of the [night audit](#night-audit). |
 | **New goal** | Create a goal, and choose its project and its worker. |
+
+### Screen tour
+
+<p align="center">
+  <a href="docs/media/goals.png"><img src="docs/media/goals.png" width="800" alt="The goal map: each goal is a line with one point for each success criterion, grouped by state, beside two decisions that wait for the user"></a>
+</p>
+
+**Goal page** · Answer the worker, and see the evidence for each criterion.
+
+[![A goal page: an approval card with Allow and Deny, the worker controls, the activity list, and four criteria, two of them with evidence](docs/media/goal.png)](docs/media/goal.png)
+
+**Night audit** · Approve a proposal to make a draft goal, or reject it.
+
+[![The night audit page with two proposals, each with Approve and Reject](docs/media/audit.png)](docs/media/audit.png)
+
+**Phone** · The same goals, as a board of tiles.
+
+| Board | Needs you | Chat with a worker |
+| --- | --- | --- |
+| [![Phone view: a tile for each goal with its criteria count and state, above the decision cards](docs/media/phone-goals.png)](docs/media/phone-goals.png) | [![Phone view of an approval card with Allow and Deny, and a question with a recommended answer](docs/media/phone-needs.png)](docs/media/phone-needs.png) | [![Phone view of a chat with a worker, which now waits for an approval](docs/media/phone-chat.png)](docs/media/phone-chat.png) |
+| See the state of each goal. | Approve an action or answer a question. | Send a message while the worker runs. |
+
+*Screenshots show the real web UI with a demo database and a scripted worker.
+Select any screenshot to open it full size.*
 
 ### Which agent runs a goal
 
