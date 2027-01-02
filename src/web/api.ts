@@ -8,6 +8,7 @@ import { listDecisions } from '../services/decisions.js';
 import { createGoal, getGoal, listGoals, listRequirements, openMaterialQuestions, setWorkerAgent } from '../services/goals.js';
 import { hybridSearch } from '../services/hybrid-search.js';
 import { buildIntakeReport } from '../services/intake.js';
+import { isMemoryType, memoryView } from '../services/memory.js';
 import { getProject, listProjects } from '../services/projects.js';
 import { goalProject, goalProjectMap, resolveRoot, setGoalProject } from '../services/goal-project.js';
 import { answerQuestion, dismissQuestion, getQuestion, listQuestions } from '../services/questions.js';
@@ -129,6 +130,15 @@ export async function handleApi(ctx: ApiContext, req: IncomingMessage, res: Serv
       const q = url.searchParams.get('q')?.trim();
       if (q) { const ids = await searchGoalIds(ctx, q); rows = rows.filter(r => ids.has(r.id)); }
       send(res, 200, rows); return true;
+    }
+    if (req.method === 'GET' && p === '/api/memory') {
+      const type = url.searchParams.get('type') || undefined;
+      if (type !== undefined && !isMemoryType(type)) throw new HttpError(400, 'type must be learning, knowledge, decision or failure');
+      const limit = Number(url.searchParams.get('limit') ?? 50);
+      if (!Number.isInteger(limit) || limit < 1) throw new HttpError(400, 'limit must be a whole number above 0');
+      send(res, 200, await memoryView(ctx.db, ctx.embedder, {
+        q: url.searchParams.get('q') ?? undefined, type, project: url.searchParams.get('project') || undefined, limit,
+      })); return true;
     }
     if (req.method === 'GET' && p === '/api/projects') { send(res, 200, listProjects(ctx.db)); return true; }
     if (req.method === 'GET' && p === '/api/agents') { send(res, 200, { agents: AGENTS, defaultAgent: ctx.defaultAgent }); return true; }

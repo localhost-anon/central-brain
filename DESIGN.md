@@ -308,7 +308,7 @@ Buttons are solid, plain and easy to hit.
 - **States:** Press moves the button down by 1px. Focus shows a 3px outline with a 2px offset. Disabled uses 55% opacity. Colour changes take 0.15s.
 
 ### Filters
-Filters are text with a 4px underline. The selected filter has Panel White text and a yellow line. Hover shows a Navy Line underline. Each filter shows its goal count.
+Filters are text with a 4px underline. The selected filter has Panel White text and a yellow line. Hover shows a Navy Line underline. Each filter shows its goal count. On the page ground (Memory), the filters use ink colours and a Primary underline, and wrap on a phone.
 
 ### State Labels
 A state label is a flat block with an icon and a word, weight 800. Needs you, running and stuck use their state fill with Dark Ink. Idle and done use Idle Fill with white. Failed and cancelled use only an inset outline.
@@ -321,7 +321,7 @@ Fields use the Surface fill, a 1.5px Edge border, 4px corners and at least 46px 
 
 ### Navigation
 - **Sidebar:** Items are 44px high. The current item is Panel White with Dark Ink. A red block shows what waits, and a plain number shows the total.
-- **Phone tabs:** Four items with an icon above a word. The current tab is yellow. A 10px red dot marks Needs you while a decision waits.
+- **Phone tabs:** Six items (Board, Needs you, Audit, Memory, Find, New) with an icon above a word. The current tab is yellow. A 10px red dot marks Needs you while a decision waits.
 - **Phone header:** Yellow in both themes, with the decision count in a Dark Ink block.
 
 ### State Tile
@@ -331,6 +331,9 @@ A tile is one lit cell of the phone board: 104px high, flat fill, square corners
 The criteria line is the signature component. Each point is one success criterion.
 - **Overview row:** A 6px line in the state colour with 16px points. Met points are filled Panel White. Open points are hollow. The line is at full strength up to the last met point, and at 60% after it. A row shows at most 24 points. The count in words is always next to it.
 - **Goal page:** The line is vertical with 26px points. The line and the open points use the state inks. The line is at full strength after a met point, and at 40% after any other point. A met point is filled with Ink and has a check. A failed point is filled with `stuck-ink` and has a cross in the Ground colour. The claim, the verdict and the evidence sit beside each point.
+
+### Memory Entry
+A flat row between 1px lines, at most 720px wide. The first line has the type icon and word, then the project and the date. The entry text is 600; reasons and fixes follow with a bold label. Text longer than four lines is cut, and **Show all** opens it. A failure shows Solved (green, check) or Not solved (blue, stuck icon), never red.
 
 ### Notices and Toasts
 A toast is an Ink block with Ground text. An error toast is yellow with an alert icon. Only the newest toast shows. A bar at the top reports a lost connection or new activity, and it offers one action.

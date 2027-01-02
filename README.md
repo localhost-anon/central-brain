@@ -23,6 +23,7 @@
 
 <p align="center">
   <a href="#how-it-works">How it works</a> ·
+  <a href="#see-what-your-agents-know">Memory</a> ·
   <a href="#night-audit">Night Audit</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quickstart">Quickstart</a> ·
@@ -49,7 +50,7 @@ You didn't have to remember the fix or which repo it was in.
 2. **Recall.** The [session hook](#wire-the-hooks) brings in context from your active goal and current project first. With each prompt, another hook reminds the agent to search across projects for details it needs.
 3. **Improve.** Optional [Night Audit](#night-audit) looks across Claude Code sessions for recurring problems, including ones nobody thought to record.
 
-Once the lesson above is saved, you can find it yourself with `brain context search "duplicate webhook"`.
+Once the lesson above is saved, you can find it yourself. Search on the [Memory page](#see-what-your-agents-know), or run `brain context search "duplicate webhook"`.
 
 The first search downloads a small model. After that, search runs locally.
 New entries match by keyword right away. To find them by meaning too, run `brain embed reindex` after you add them.
@@ -58,11 +59,28 @@ New entries match by keyword right away. To find them by meaning too, run `brain
 
 - **Knowledge and lessons** capture how a project works and what you learned by working on it.
 - **Decisions** preserve what you chose and why.
-- **Failures** track errors, attempted fixes and how you checked them. MCP failure search returns the error text only. To see the saved fix, run `brain failure show <id>`.
+- **Failures** track errors, attempted fixes and how you checked them. MCP failure search returns the error text only. To see the saved fix, open the [Memory page](#see-what-your-agents-know) or run `brain failure show <id>`.
 - **Principles** guide agents in one project or across all of them.
 - **[Goals](#how-a-goal-flows)** preserve the agreed outcome and unfinished work. Closing a goal requires evidence unless you force it with a reason.
 
 Use [memory upkeep](#memory-upkeep) to find stale or duplicate entries.
+
+## See what your agents know
+
+**What did Claude Code and Codex learn this month?**
+
+Open the **Memory** page in the [web UI](#web-ui-and-phone-access). It lists what your agents saved, from every project, in one place.
+
+<p align="center">
+  <a href="docs/media/memory.png"><img src="docs/media/memory.png" width="800" alt="The Memory page: a search box, a project filter and type filters above a list with a decision and its reason, a learning used 6 times, and a solved failure with its verified fix"></a>
+</p>
+
+- **Search everything at once.** One box covers learnings, knowledge, decisions and failures.
+- **Get the fix with the error.** Each failure shows the fixes your agents tried, and which one was verified.
+- **See what gets reused.** Each learning shows how often it was marked useful.
+- **Trace it back.** Each entry shows its project and date. Where a goal is linked, you can open it.
+
+Filter by type or project. The page is view only, and it hides retired and replaced entries. Use [memory upkeep](#memory-upkeep) to clean up the rest.
 
 ## Night Audit
 
@@ -327,6 +345,7 @@ Open `brain ui` when you want to inspect evidence, review a decision or see what
 | **Goals** | See every goal by state: Needs you, Running, Stuck, No worker, Done, Failed or Cancelled. A wide screen shows a map, where each goal is a line with one point for each success criterion. A phone shows a board of tiles with the criteria count. |
 | **Needs you** | Allow or deny a worker's request, with a note if you want. Accept the recommended answer to a question, or write your own. |
 | **Goal** | Read the contract, the evidence for each criterion and the activity. Start or stop the worker, and [chat with it](#chat-with-a-worker). |
+| **Memory** | Search the [learnings, knowledge, decisions and failures](#see-what-your-agents-know) your agents saved, with the fix for each solved failure. |
 | **Night audit** | Approve or reject the proposals of [Night Audit](#night-audit). |
 | **New goal** | Create a goal, and choose its project and its worker. |
 
@@ -340,16 +359,18 @@ Open `brain ui` when you want to inspect evidence, review a decision or see what
 
 [![A goal page: an approval card with Allow and Deny, the worker controls, the activity list, and four criteria, two of them with evidence](docs/media/goal.png)](docs/media/goal.png)
 
+**Memory** · Search what your agents saved, in every project. [See the page](#see-what-your-agents-know).
+
 **Night audit** · Approve a proposal to make a draft goal, or reject it.
 
 [![The night audit page with two proposals, each with Approve and Reject](docs/media/audit.png)](docs/media/audit.png)
 
 **Phone** · The same goals, as a board of tiles.
 
-| Board | Needs you | Chat with a worker |
-| --- | --- | --- |
-| [![Phone view: a tile for each goal with its criteria count and state, above the decision cards](docs/media/phone-goals.png)](docs/media/phone-goals.png) | [![Phone view of an approval card with Allow and Deny, and a question with a recommended answer](docs/media/phone-needs.png)](docs/media/phone-needs.png) | [![Phone view of a chat with a worker, which now waits for an approval](docs/media/phone-chat.png)](docs/media/phone-chat.png) |
-| See the state of each goal. | Approve an action or answer a question. | Send a message while the worker runs. |
+| Board | Needs you | Memory | Chat with a worker |
+| --- | --- | --- | --- |
+| [![Phone view: a tile for each goal with its criteria count and state, above the decision cards](docs/media/phone-goals.png)](docs/media/phone-goals.png) | [![Phone view of an approval card with Allow and Deny, and a question with a recommended answer](docs/media/phone-needs.png)](docs/media/phone-needs.png) | [![Phone view of the Memory page: search, filters, a decision, a learning and a failure](docs/media/phone-memory.png)](docs/media/phone-memory.png) | [![Phone view of a chat with a worker, which now waits for an approval](docs/media/phone-chat.png)](docs/media/phone-chat.png) |
+| See the state of each goal. | Approve an action or answer a question. | Look up a lesson or a fix. | Send a message while the worker runs. |
 
 *Screenshots show the real web UI with a demo database and a scripted worker.
 Select any screenshot to open it full size.*

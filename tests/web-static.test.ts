@@ -10,7 +10,7 @@ describe('static UI', () => {
     expect(fs.existsSync('web/styles.css')).toBe(true);
     execFileSync(process.execPath, ['--check', 'web/app.js']);
     const js = fs.readFileSync('web/app.js', 'utf8');
-    for (const route of ['/api/goals', '/api/needs-you', '/api/events', '/api/projects', '/api/questions/', '/api/approvals/']) {
+    for (const route of ['/api/goals', '/api/needs-you', '/api/events', '/api/projects', '/api/questions/', '/api/approvals/', '/api/memory']) {
       expect(js).toContain(route);
     }
     expect(js).toContain('function esc(');
