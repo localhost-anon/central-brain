@@ -11,3 +11,12 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # One pull request for routine updates. A major version gets its own.
+    groups:
+      npm:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
